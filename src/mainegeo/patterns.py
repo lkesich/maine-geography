@@ -310,25 +310,29 @@ STANDARD_FLAG: str = 'UNSPECIFIED'
 Chosen to avoid overlap with words that may occur naturally in election 
 result strings."""
 
-MULTI_COUNTY_REGISTRATION_TOWNS: list[str] = ['MILLINOCKET', 'GREENVILLE']
+MULTI_COUNTY_REGISTRATION_TOWNS: list[str] = ['MILLINOCKET', 'GREENVILLE', 'MATTAWAMKEAG']
 """ Towns that host unspecified township groups from multiple counties.
 
-As of 2026, the only town that is regularly reported this way is Millinocket,
-e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps. Some towns 
+As of 2026, the only town that is almost always reported this way is Millinocket,
+e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps. Several towns 
 are reported this way occasionally."""
 
 # Building blocks
 PLURAL = UNSPECIFIED_FLAG
 SINGULAR = re.sub('S$', '', UNSPECIFIED_FLAG)
 UNSPECIFIED_REGTOWN = f"(?P<regtown>{'|'.join(MULTI_COUNTY_REGISTRATION_TOWNS)})"
-UNSPECIFIED_COUNTY = f"(?P<cty>{'|'.join(CountyData.get_lookup().sos_county)})"
+COUNTY_SHORTCODE = f"(?P<cty>{'|'.join(CountyData.get_lookup().sos_county)})"
 SOS_FLAG = f"(?P<sos_flag>{UNSPECIFIED_FLAG})"
 
 # Patterns
 PLURAL_PATTERN: re.Pattern = re.compile(f'\\b{PLURAL}\\b')
 SINGULAR_PATTERN: re.Pattern = re.compile(f'\\b{SINGULAR}\\b')
+
+PARENTHETICAL_COUNTY_PATTERN: re.Pattern = re.compile(f'\\({COUNTY_SHORTCODE}\\)')
+""" Matches parenthetical county codes. """
+
 MULTI_COUNTY_PATTERN: re.Pattern = re.compile(
-    f"(?i){UNSPECIFIED_REGTOWN} {UNSPECIFIED_COUNTY}\\w* {SOS_FLAG}", re.I
+    f"(?i){UNSPECIFIED_REGTOWN} {COUNTY_SHORTCODE}\\w* {SOS_FLAG}", re.I
 )
 """ Matches raw, unformatted unspecified groups that contain a county.
 
@@ -342,7 +346,7 @@ MULTI_COUNTY_FORMAT: str = r"\g<regtown> \g<sos_flag> [\g<cty>]"
 """ Standardized format to apply to all multi-county unspecified groups."""
 
 FORMATTED_GROUP_PATTERN: re.Pattern = re.compile(
-    f'{STANDARD_FLAG} (?P<regtown>.+) {UNSPECIFIED_FLAG}( \\[{UNSPECIFIED_COUNTY}\\])?',
+    f'{STANDARD_FLAG} (?P<regtown>.+) {UNSPECIFIED_FLAG}( \\[{COUNTY_SHORTCODE}\\])?',
     re.I
 )
 """ Matches all formatted unspecified groups, including multi-county groups."""

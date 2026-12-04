@@ -19,6 +19,7 @@ Consider the following raw election result strings:
     * `SHERMAN (AND BENEDICTA & SILVER RIDGE TWP) `
     * `BERRY/CATHANCE/MARION TWPS (EAST MACHIAS)`
     * `BARNARD TWP, EBEEMEE TWP (T5 R9 NWP), T4 R9 NWP TWP`
+    * `Burlington/T3 ND (HAN)`
     * `MOUNT CHASE -- T5 R7 TWP`
     * `ISLAND FALLS -- T4-R3 TWP`
     * `DOVER-FOXCROFT`
@@ -26,7 +27,7 @@ Consider the following raw election result strings:
 These examples display huge variation in how formatting is used to convey information.
 
 
-Parentheses are used in three different ways in these examples:
+Parentheses are used in four different ways in these examples:
 
 * In `T12/R13 & T9/R8 WELS (ASHLAND)`, parentheses convey that `Ashland`
     is a non-reporting registration town.
@@ -35,6 +36,8 @@ Parentheses are used in three different ways in these examples:
 * In `SHERMAN (AND BENEDICTA & SILVER RIDGE TWP)`, parentheses convey that
     this reporting unit includes all of `SHERMAN`, `BENEDICTA`, and `SILVER RIDGE`,
     and that all three voted in `SHERMAN`.
+* In `Burlington/T3 ND (HAN)`, parentheses contain the county abbreviation for
+    a township in a different county from its registration town.
 
 
 Ampersands, commas, and forward slashes are all used interchangeably to delimit 
@@ -72,6 +75,9 @@ and range designators, as in the case of `T4-R3 TWP` (correctly written as `T4 R
 
 Ampersands also occur in the canonical names of some townships,
 e.g. `King & Bartlett Twp`.
+
+
+Importantly, none of these variations are consistent across files and cycles.
 
 
 Examples:
@@ -241,6 +247,7 @@ from mainegeo.patterns import (
     REGISTRATION_PATTERN,
     UNSPECIFIED_FLAG,
     STANDARD_FLAG,
+    PARENTHETICAL_COUNTY_PATTERN,
     MULTI_COUNTY_PATTERN,
     MULTI_COUNTY_FORMAT,
     MULTI_COUNTY_REGISTRATION_TOWNS,
@@ -310,7 +317,7 @@ class ResultString:
             str.upper
             , ResultString._fix_known_typos
             , ResultString._rename_ambiguous_groups
-            , ResultString._drop_non_meaningful_chars
+            , ResultString._sanitize
             , clean_codes
             , ResultString._normalize_delimiters
             , normalize_whitespace
@@ -342,12 +349,16 @@ class ResultString:
             >>> result = ResultString('ARGYLE TWP (ALTON, EDINBURG)')
             >>> result.registration_town_names
             ['ALTON', 'EDINBURG']
+            
+            >>> result = ResultString('Medway/Molunkus Twp (ARO)')
+            >>> result.registration_town_names
+            []
         """
         if self._registration_town_substring is None:
             return []
         else:
             reg_towns = self._registration_town_substring.split(STANDARD_DELIMITER)
-            return list(map(clean_town, reg_towns))
+            return list(dict.fromkeys(map(clean_town, reg_towns)))
 
     @cached_property
     def reporting_town_names(self) -> List[str]:
@@ -361,7 +372,7 @@ class ResultString:
             result_str: Delimited result string with one or more towns or townships
 
         Returns:
-            List: Reporting towns with formatting identifiers stripped
+            List: De-duped reporting towns with formatting identifiers stripped
 
         Example:
             >>> ResultString('MOUNT CHASE--T5 R7 TWP').reporting_town_names
@@ -385,7 +396,7 @@ class ResultString:
             reporting_substr = re.sub(self._registration_town_substring, '', self.normalized_string)
 
         reporting = reporting_substr.split(STANDARD_DELIMITER)
-        return list(map(clean_town, reporting))
+        return list(dict.fromkeys(map(clean_town, reporting)))
 
     @cached_property
     def _registration_town_substring(self) -> str:
@@ -416,7 +427,9 @@ class ResultString:
         """
         if self.exists:
             flagged = REGISTRATION_PATTERN.findall(self.normalized_string)
-            substrings = list(filterfalse(is_unnamed_township, flagged))
+            remove_township_codes = filterfalse(is_unnamed_township, flagged)
+            remove_county_codes = filterfalse(self._county_code, remove_township_codes)
+            substrings = list(remove_county_codes)
             
             if len(substrings) > 1:
                 raise ValueError(f'Multiple registration town substrings found in result string: {self.normalized_string}')
@@ -460,7 +473,7 @@ class ResultString:
         return replace_all(AMBIGUOUS_GROUPS, result_str)
 
     @staticmethod
-    def _drop_non_meaningful_chars(result_str: str) -> str:
+    def _sanitize(result_str: str) -> str:
         """
         Drop or replace special characters that don't communicate meaningful info.
 
@@ -484,6 +497,10 @@ class ResultString:
         delimit = NONSTANDARD_DELIMITER_PATTERN.sub(STANDARD_DELIMITER, result_str)
         cleanup = ORPHAN_PARENTHESIS_PATTERN.sub(r'\g<result>', delimit)
         return cleanup
+    
+    @staticmethod
+    def _county_code(name: str) -> re.Match:
+        return PARENTHETICAL_COUNTY_PATTERN.match(name)
 
 @dataclass(frozen=True)
 class ResultGeo:
@@ -607,7 +624,7 @@ class UnspecifiedGroup(ResultGeo):
             county = ' '
             
         formatted = f'{STANDARD_FLAG}{county}{UNSPECIFIED_FLAG}'
-        formatted = f'{STANDARD_FLAG} {UNSPECIFIED_FLAG}'
+        #formatted = f'{STANDARD_FLAG} {UNSPECIFIED_FLAG}'
         return formatted.title()
     
     @property
@@ -715,6 +732,11 @@ class ReportingUnit:
             ['Millinocket']
             >>> len(result.unspecified_groups)
             1
+            
+            >>> result = ReportingUnit.from_strings('Burlington/T3 ND (HAN)', 'PEN')
+            >>> result.formatted_string
+            'Burlington, T3 ND BPP'
+            
             """
         unit = cls(
             result_string = ResultString(result_str),
@@ -760,6 +782,10 @@ class ReportingUnit:
             >>> args = ('MILLINOCKET/PISCATAQUIS TWPS', 'PEN')
             >>> ReportingUnit.from_strings(*args).formatted_string
             'Millinocket, Unspecified Piscataquis County Twps [Millinocket]'
+            
+            >>> args = ('Burlington, T3 ND BPP', 'PEN')
+            >>> ReportingUnit.from_strings(*args).formatted_string
+            'Burlington, T3 ND BPP'
         """
         reporting = [
             town + f' [{self.registration_string}]'
@@ -796,6 +822,10 @@ class ReportingUnit:
             >>> args = ('MILLINOCKET/PEN TWPS/PIS TWPS', 'PEN')
             >>> ReportingUnit.from_strings(*args).reporting_string
             'Millinocket, Unspecified Penobscot County Twps, Unspecified Piscataquis County Twps'
+            
+            >>> args = ('Steuben/T7 SD (HAN)/T10 SD (HAN)', 'WAS')
+            >>> ReportingUnit.from_strings(*args).reporting_string
+            'Steuben, T7 SD BPP, T10 SD BPP'
         """
         return STANDARD_DELIMITER.join(self.reporting_town_names)
     

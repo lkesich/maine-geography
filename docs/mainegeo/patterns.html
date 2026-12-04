@@ -193,7 +193,7 @@
                     <a class="variable" href="#UNSPECIFIED_REGTOWN">UNSPECIFIED_REGTOWN</a>
             </li>
             <li>
-                    <a class="variable" href="#UNSPECIFIED_COUNTY">UNSPECIFIED_COUNTY</a>
+                    <a class="variable" href="#COUNTY_SHORTCODE">COUNTY_SHORTCODE</a>
             </li>
             <li>
                     <a class="variable" href="#SOS_FLAG">SOS_FLAG</a>
@@ -203,6 +203,9 @@
             </li>
             <li>
                     <a class="variable" href="#SINGULAR_PATTERN">SINGULAR_PATTERN</a>
+            </li>
+            <li>
+                    <a class="variable" href="#PARENTHETICAL_COUNTY_PATTERN">PARENTHETICAL_COUNTY_PATTERN</a>
             </li>
             <li>
                     <a class="variable" href="#MULTI_COUNTY_PATTERN">MULTI_COUNTY_PATTERN</a>
@@ -474,8 +477,8 @@
 </span><span id="L-236"><a href="#L-236"><span class="linenos">236</span></a>    <span class="k">return</span> <span class="s1">&#39;|&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">valid_contexts</span><span class="p">)</span>
 </span><span id="L-237"><a href="#L-237"><span class="linenos">237</span></a>
 </span><span id="L-238"><a href="#L-238"><span class="linenos">238</span></a><span class="c1"># Templates</span>
-</span><span id="L-239"><a href="#L-239"><span class="linenos">239</span></a><span class="n">AMPERSANDS_TEMPLATE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;(?:(?&lt;=\g&lt;leading&gt;)&amp;(?=\g&lt;trailing&gt;))&#39;</span>
-</span><span id="L-240"><a href="#L-240"><span class="linenos">240</span></a><span class="n">HYPHENS_TEMPLATE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;\g&lt;leading&gt;-(?=\g&lt;trailing&gt;)&#39;</span>
+</span><span id="L-239"><a href="#L-239"><span class="linenos">239</span></a><span class="n">AMPERSANDS_TEMPLATE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">&quot;(?:(?&lt;=\g&lt;leading&gt;)&amp;(?=\g&lt;trailing&gt;))&quot;</span>
+</span><span id="L-240"><a href="#L-240"><span class="linenos">240</span></a><span class="n">HYPHENS_TEMPLATE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">&quot;\g&lt;leading&gt;-(?=\g&lt;trailing&gt;)&quot;</span>
 </span><span id="L-241"><a href="#L-241"><span class="linenos">241</span></a>
 </span><span id="L-242"><a href="#L-242"><span class="linenos">242</span></a><span class="c1"># Building blocks</span>
 </span><span id="L-243"><a href="#L-243"><span class="linenos">243</span></a><span class="n">GNIS_NAME</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(?P&lt;geotype&gt;</span><span class="si">{</span><span class="s1">&#39;|&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">GNIS_GEOTYPES</span><span class="p">)</span><span class="si">}</span><span class="s2">) of (?P&lt;town&gt;.+)&quot;</span>
@@ -548,41 +551,46 @@
 </span><span id="L-310"><a href="#L-310"><span class="linenos">310</span></a><span class="sd">Chosen to avoid overlap with words that may occur naturally in election </span>
 </span><span id="L-311"><a href="#L-311"><span class="linenos">311</span></a><span class="sd">result strings.&quot;&quot;&quot;</span>
 </span><span id="L-312"><a href="#L-312"><span class="linenos">312</span></a>
-</span><span id="L-313"><a href="#L-313"><span class="linenos">313</span></a><span class="n">MULTI_COUNTY_REGISTRATION_TOWNS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;MILLINOCKET&#39;</span><span class="p">]</span>
+</span><span id="L-313"><a href="#L-313"><span class="linenos">313</span></a><span class="n">MULTI_COUNTY_REGISTRATION_TOWNS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;MILLINOCKET&#39;</span><span class="p">,</span> <span class="s1">&#39;GREENVILLE&#39;</span><span class="p">,</span> <span class="s1">&#39;MATTAWAMKEAG&#39;</span><span class="p">]</span>
 </span><span id="L-314"><a href="#L-314"><span class="linenos">314</span></a><span class="sd">&quot;&quot;&quot; Towns that host unspecified township groups from multiple counties.</span>
 </span><span id="L-315"><a href="#L-315"><span class="linenos">315</span></a>
-</span><span id="L-316"><a href="#L-316"><span class="linenos">316</span></a><span class="sd">As of 2025, the only town that is typically reported this way is Millinocket,</span>
-</span><span id="L-317"><a href="#L-317"><span class="linenos">317</span></a><span class="sd">e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps.&quot;&quot;&quot;</span>
-</span><span id="L-318"><a href="#L-318"><span class="linenos">318</span></a>
-</span><span id="L-319"><a href="#L-319"><span class="linenos">319</span></a><span class="c1"># Building blocks</span>
-</span><span id="L-320"><a href="#L-320"><span class="linenos">320</span></a><span class="n">PLURAL</span> <span class="o">=</span> <span class="n">UNSPECIFIED_FLAG</span>
-</span><span id="L-321"><a href="#L-321"><span class="linenos">321</span></a><span class="n">SINGULAR</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s1">&#39;S$&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">UNSPECIFIED_FLAG</span><span class="p">)</span>
-</span><span id="L-322"><a href="#L-322"><span class="linenos">322</span></a><span class="n">UNSPECIFIED_REGTOWN</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(?P&lt;regtown&gt;</span><span class="si">{</span><span class="s1">&#39;|&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">MULTI_COUNTY_REGISTRATION_TOWNS</span><span class="p">)</span><span class="si">}</span><span class="s2">)&quot;</span>
-</span><span id="L-323"><a href="#L-323"><span class="linenos">323</span></a><span class="n">UNSPECIFIED_COUNTY</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(?P&lt;cty&gt;</span><span class="si">{</span><span class="s1">&#39;|&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">CountyData</span><span class="o">.</span><span class="n">get_lookup</span><span class="p">()</span><span class="o">.</span><span class="n">sos_county</span><span class="p">)</span><span class="si">}</span><span class="s2">)&quot;</span>
-</span><span id="L-324"><a href="#L-324"><span class="linenos">324</span></a><span class="n">SOS_FLAG</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(?P&lt;sos_flag&gt;</span><span class="si">{</span><span class="n">UNSPECIFIED_FLAG</span><span class="si">}</span><span class="s2">)&quot;</span>
-</span><span id="L-325"><a href="#L-325"><span class="linenos">325</span></a>
-</span><span id="L-326"><a href="#L-326"><span class="linenos">326</span></a><span class="c1"># Patterns</span>
-</span><span id="L-327"><a href="#L-327"><span class="linenos">327</span></a><span class="n">PLURAL_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="se">\\</span><span class="s1">b</span><span class="si">{</span><span class="n">PLURAL</span><span class="si">}</span><span class="se">\\</span><span class="s1">b&#39;</span><span class="p">)</span>
-</span><span id="L-328"><a href="#L-328"><span class="linenos">328</span></a><span class="n">SINGULAR_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="se">\\</span><span class="s1">b</span><span class="si">{</span><span class="n">SINGULAR</span><span class="si">}</span><span class="se">\\</span><span class="s1">b&#39;</span><span class="p">)</span>
-</span><span id="L-329"><a href="#L-329"><span class="linenos">329</span></a><span class="n">MULTI_COUNTY_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span id="L-330"><a href="#L-330"><span class="linenos">330</span></a>    <span class="sa">f</span><span class="s2">&quot;(?i)</span><span class="si">{</span><span class="n">UNSPECIFIED_REGTOWN</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">UNSPECIFIED_COUNTY</span><span class="si">}</span><span class="se">\\</span><span class="s2">w* </span><span class="si">{</span><span class="n">SOS_FLAG</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span>
-</span><span id="L-331"><a href="#L-331"><span class="linenos">331</span></a><span class="p">)</span>
-</span><span id="L-332"><a href="#L-332"><span class="linenos">332</span></a><span class="sd">&quot;&quot;&quot; Matches raw, unformatted unspecified groups that contain a county.</span>
+</span><span id="L-316"><a href="#L-316"><span class="linenos">316</span></a><span class="sd">As of 2026, the only town that is almost always reported this way is Millinocket,</span>
+</span><span id="L-317"><a href="#L-317"><span class="linenos">317</span></a><span class="sd">e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps. Several towns </span>
+</span><span id="L-318"><a href="#L-318"><span class="linenos">318</span></a><span class="sd">are reported this way occasionally.&quot;&quot;&quot;</span>
+</span><span id="L-319"><a href="#L-319"><span class="linenos">319</span></a>
+</span><span id="L-320"><a href="#L-320"><span class="linenos">320</span></a><span class="c1"># Building blocks</span>
+</span><span id="L-321"><a href="#L-321"><span class="linenos">321</span></a><span class="n">PLURAL</span> <span class="o">=</span> <span class="n">UNSPECIFIED_FLAG</span>
+</span><span id="L-322"><a href="#L-322"><span class="linenos">322</span></a><span class="n">SINGULAR</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s1">&#39;S$&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">UNSPECIFIED_FLAG</span><span class="p">)</span>
+</span><span id="L-323"><a href="#L-323"><span class="linenos">323</span></a><span class="n">UNSPECIFIED_REGTOWN</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(?P&lt;regtown&gt;</span><span class="si">{</span><span class="s1">&#39;|&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">MULTI_COUNTY_REGISTRATION_TOWNS</span><span class="p">)</span><span class="si">}</span><span class="s2">)&quot;</span>
+</span><span id="L-324"><a href="#L-324"><span class="linenos">324</span></a><span class="n">COUNTY_SHORTCODE</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(?P&lt;cty&gt;</span><span class="si">{</span><span class="s1">&#39;|&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">CountyData</span><span class="o">.</span><span class="n">get_lookup</span><span class="p">()</span><span class="o">.</span><span class="n">sos_county</span><span class="p">)</span><span class="si">}</span><span class="s2">)&quot;</span>
+</span><span id="L-325"><a href="#L-325"><span class="linenos">325</span></a><span class="n">SOS_FLAG</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;(?P&lt;sos_flag&gt;</span><span class="si">{</span><span class="n">UNSPECIFIED_FLAG</span><span class="si">}</span><span class="s2">)&quot;</span>
+</span><span id="L-326"><a href="#L-326"><span class="linenos">326</span></a>
+</span><span id="L-327"><a href="#L-327"><span class="linenos">327</span></a><span class="c1"># Patterns</span>
+</span><span id="L-328"><a href="#L-328"><span class="linenos">328</span></a><span class="n">PLURAL_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="se">\\</span><span class="s1">b</span><span class="si">{</span><span class="n">PLURAL</span><span class="si">}</span><span class="se">\\</span><span class="s1">b&#39;</span><span class="p">)</span>
+</span><span id="L-329"><a href="#L-329"><span class="linenos">329</span></a><span class="n">SINGULAR_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="se">\\</span><span class="s1">b</span><span class="si">{</span><span class="n">SINGULAR</span><span class="si">}</span><span class="se">\\</span><span class="s1">b&#39;</span><span class="p">)</span>
+</span><span id="L-330"><a href="#L-330"><span class="linenos">330</span></a>
+</span><span id="L-331"><a href="#L-331"><span class="linenos">331</span></a><span class="n">PARENTHETICAL_COUNTY_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;</span><span class="se">\\</span><span class="s1">(</span><span class="si">{</span><span class="n">COUNTY_SHORTCODE</span><span class="si">}</span><span class="se">\\</span><span class="s1">)&#39;</span><span class="p">)</span>
+</span><span id="L-332"><a href="#L-332"><span class="linenos">332</span></a><span class="sd">&quot;&quot;&quot; Matches parenthetical county codes. &quot;&quot;&quot;</span>
 </span><span id="L-333"><a href="#L-333"><span class="linenos">333</span></a>
-</span><span id="L-334"><a href="#L-334"><span class="linenos">334</span></a><span class="sd">Capture groups:</span>
-</span><span id="L-335"><a href="#L-335"><span class="linenos">335</span></a><span class="sd">    * regtown</span>
-</span><span id="L-336"><a href="#L-336"><span class="linenos">336</span></a><span class="sd">    * cty</span>
-</span><span id="L-337"><a href="#L-337"><span class="linenos">337</span></a><span class="sd">    * sos_flag</span>
-</span><span id="L-338"><a href="#L-338"><span class="linenos">338</span></a><span class="sd">&quot;&quot;&quot;</span>
-</span><span id="L-339"><a href="#L-339"><span class="linenos">339</span></a>
-</span><span id="L-340"><a href="#L-340"><span class="linenos">340</span></a><span class="n">MULTI_COUNTY_FORMAT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">&quot;\g&lt;regtown&gt; \g&lt;sos_flag&gt; [\g&lt;cty&gt;]&quot;</span>
-</span><span id="L-341"><a href="#L-341"><span class="linenos">341</span></a><span class="sd">&quot;&quot;&quot; Standardized format to apply to all multi-county unspecified groups.&quot;&quot;&quot;</span>
-</span><span id="L-342"><a href="#L-342"><span class="linenos">342</span></a>
-</span><span id="L-343"><a href="#L-343"><span class="linenos">343</span></a><span class="n">FORMATTED_GROUP_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span id="L-344"><a href="#L-344"><span class="linenos">344</span></a>    <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">STANDARD_FLAG</span><span class="si">}</span><span class="s1"> (?P&lt;regtown&gt;.+) </span><span class="si">{</span><span class="n">UNSPECIFIED_FLAG</span><span class="si">}</span><span class="s1">( </span><span class="se">\\</span><span class="s1">[</span><span class="si">{</span><span class="n">UNSPECIFIED_COUNTY</span><span class="si">}</span><span class="se">\\</span><span class="s1">])?&#39;</span><span class="p">,</span>
-</span><span id="L-345"><a href="#L-345"><span class="linenos">345</span></a>    <span class="n">re</span><span class="o">.</span><span class="n">I</span>
-</span><span id="L-346"><a href="#L-346"><span class="linenos">346</span></a><span class="p">)</span>
-</span><span id="L-347"><a href="#L-347"><span class="linenos">347</span></a><span class="sd">&quot;&quot;&quot; Matches all formatted unspecified groups, including multi-county groups.&quot;&quot;&quot;</span>
+</span><span id="L-334"><a href="#L-334"><span class="linenos">334</span></a><span class="n">MULTI_COUNTY_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span id="L-335"><a href="#L-335"><span class="linenos">335</span></a>    <span class="sa">f</span><span class="s2">&quot;(?i)</span><span class="si">{</span><span class="n">UNSPECIFIED_REGTOWN</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">COUNTY_SHORTCODE</span><span class="si">}</span><span class="se">\\</span><span class="s2">w* </span><span class="si">{</span><span class="n">SOS_FLAG</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">I</span>
+</span><span id="L-336"><a href="#L-336"><span class="linenos">336</span></a><span class="p">)</span>
+</span><span id="L-337"><a href="#L-337"><span class="linenos">337</span></a><span class="sd">&quot;&quot;&quot; Matches raw, unformatted unspecified groups that contain a county.</span>
+</span><span id="L-338"><a href="#L-338"><span class="linenos">338</span></a>
+</span><span id="L-339"><a href="#L-339"><span class="linenos">339</span></a><span class="sd">Capture groups:</span>
+</span><span id="L-340"><a href="#L-340"><span class="linenos">340</span></a><span class="sd">    * regtown</span>
+</span><span id="L-341"><a href="#L-341"><span class="linenos">341</span></a><span class="sd">    * cty</span>
+</span><span id="L-342"><a href="#L-342"><span class="linenos">342</span></a><span class="sd">    * sos_flag</span>
+</span><span id="L-343"><a href="#L-343"><span class="linenos">343</span></a><span class="sd">&quot;&quot;&quot;</span>
+</span><span id="L-344"><a href="#L-344"><span class="linenos">344</span></a>
+</span><span id="L-345"><a href="#L-345"><span class="linenos">345</span></a><span class="n">MULTI_COUNTY_FORMAT</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">&quot;\g&lt;regtown&gt; \g&lt;sos_flag&gt; [\g&lt;cty&gt;]&quot;</span>
+</span><span id="L-346"><a href="#L-346"><span class="linenos">346</span></a><span class="sd">&quot;&quot;&quot; Standardized format to apply to all multi-county unspecified groups.&quot;&quot;&quot;</span>
+</span><span id="L-347"><a href="#L-347"><span class="linenos">347</span></a>
+</span><span id="L-348"><a href="#L-348"><span class="linenos">348</span></a><span class="n">FORMATTED_GROUP_PATTERN</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span id="L-349"><a href="#L-349"><span class="linenos">349</span></a>    <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">STANDARD_FLAG</span><span class="si">}</span><span class="s1"> (?P&lt;regtown&gt;.+) </span><span class="si">{</span><span class="n">UNSPECIFIED_FLAG</span><span class="si">}</span><span class="s1">( </span><span class="se">\\</span><span class="s1">[</span><span class="si">{</span><span class="n">COUNTY_SHORTCODE</span><span class="si">}</span><span class="se">\\</span><span class="s1">])?&#39;</span><span class="p">,</span>
+</span><span id="L-350"><a href="#L-350"><span class="linenos">350</span></a>    <span class="n">re</span><span class="o">.</span><span class="n">I</span>
+</span><span id="L-351"><a href="#L-351"><span class="linenos">351</span></a><span class="p">)</span>
+</span><span id="L-352"><a href="#L-352"><span class="linenos">352</span></a><span class="sd">&quot;&quot;&quot; Matches all formatted unspecified groups, including multi-county groups.&quot;&quot;&quot;</span>
 </span></pre></div>
 
 
@@ -591,7 +599,7 @@
                     <div class="attr variable">
             <span class="name">KNOWN_TYPOS</span><span class="annotation">: dict[str, str]</span>        =
 <input id="KNOWN_TYPOS-view-value" class="view-value-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
-            <label class="view-value-button pdoc-button" for="KNOWN_TYPOS-view-value"></label><span class="default_value">{&#39;PISCATAQUS&#39;: &#39;PISCATAQUIS&#39;, &#39;WINTERVLLE&#39;: &#39;WINTERVILLE&#39;, &#39;ORNVEILLE&#39;: &#39;ORNEVILLE&#39;, &#39;EDUMUNDS&#39;: &#39;EDMUNDS&#39;, &#39;SILIVER RIDGE&#39;: &#39;SILVER RIDGE&#39;, &#39;FRANKLIN/T9 T10 SD&#39;: &#39;FRANKLIN/T9 SD/T10 SD&#39;, &#39;PLEASANT POINT VOTING DISTRICT RICT&#39;: &#39;PLEASANT POINT VOTING DISTRICT&#39;}</span>
+            <label class="view-value-button pdoc-button" for="KNOWN_TYPOS-view-value"></label><span class="default_value">{&#39;PISCATAQUS&#39;: &#39;PISCATAQUIS&#39;, &#39;WINTERVLLE&#39;: &#39;WINTERVILLE&#39;, &#39;ORNVEILLE&#39;: &#39;ORNEVILLE&#39;, &#39;EDUMUNDS&#39;: &#39;EDMUNDS&#39;, &#39;SILIVER RIDGE&#39;: &#39;SILVER RIDGE&#39;, &#39;FRANKLIN/T9 T10 SD&#39;: &#39;FRANKLIN/T9 SD/T10 SD&#39;, &#39;PLEASANT POINT VOTING DISTRICT RICT&#39;: &#39;PLEASANT POINT VOTING DISTRICT&#39;, &#39;Indian MUNICIPALITYship&#39;: &#39;Indian Township&#39;, &#39;Madalloway Twp&#39;: &#39;Magalloway Twp&#39;, &#39;/Ornville Twp&#39;: &#39;/Orneville Twp&#39;, &#39;Milton Ttwp&#39;: &#39;Milton Twp&#39;, &#39;VOT[^\\s]{,3} DIST[^\\s]{,4}&#39;: &#39;VOTING DISTRICT&#39;}</span>
 
         
     </div>
@@ -615,7 +623,7 @@ and might reoccur in the future are logged as aliases in
                     <div class="attr variable">
             <span class="name">AMBIGUOUS_GROUPS</span><span class="annotation">: dict[str, str]</span>        =
 <input id="AMBIGUOUS_GROUPS-view-value" class="view-value-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
-            <label class="view-value-button pdoc-button" for="AMBIGUOUS_GROUPS-view-value"></label><span class="default_value">{&#39;PEN(?:OBSCOT)? TWP$&#39;: &#39;PENOBSCOT TWPS&#39;, &#39;PIS(?:CATAQUIS)? TWP$&#39;: &#39;PISCATAQUIS TWPS&#39;, &#39;^PENOBSCOT TWPS$&#39;: &#39;MILLINOCKET PENOBSCOT TWPS&#39;, &#39;^PISCATAQUIS TWPS$&#39;: &#39;MILLINOCKET PISCATAQUIS TWPS&#39;, &#39;MILLINOCKET/TWPS&#39;: &#39;MILLINOCKET/PIS TWPS/PEN TWPS&#39;}</span>
+            <label class="view-value-button pdoc-button" for="AMBIGUOUS_GROUPS-view-value"></label><span class="default_value">{&#39;PEN(?:OBSCOT)? TWP$&#39;: &#39;PENOBSCOT TWPS&#39;, &#39;PIS(?:CATAQUIS)? TWP$&#39;: &#39;PISCATAQUIS TWPS&#39;, &#39;^PENOBSCOT TWPS$&#39;: &#39;MILLINOCKET PENOBSCOT TWPS&#39;, &#39;^PISCATAQUIS TWPS$&#39;: &#39;MILLINOCKET PISCATAQUIS TWPS&#39;}</span>
 
         
     </div>
@@ -1423,7 +1431,7 @@ result strings.</p>
                 <section id="MULTI_COUNTY_REGISTRATION_TOWNS">
                     <div class="attr variable">
             <span class="name">MULTI_COUNTY_REGISTRATION_TOWNS</span><span class="annotation">: list[str]</span>        =
-<span class="default_value">[&#39;MILLINOCKET&#39;]</span>
+<span class="default_value">[&#39;MILLINOCKET&#39;, &#39;GREENVILLE&#39;, &#39;MATTAWAMKEAG&#39;]</span>
 
         
     </div>
@@ -1431,8 +1439,9 @@ result strings.</p>
     
             <div class="docstring"><p>Towns that host unspecified township groups from multiple counties.</p>
 
-<p>As of 2025, the only town that is typically reported this way is Millinocket,
-e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps.</p>
+<p>As of 2026, the only town that is almost always reported this way is Millinocket,
+e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps. Several towns 
+are reported this way occasionally.</p>
 </div>
 
 
@@ -1464,7 +1473,7 @@ e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps.</p>
                 <section id="UNSPECIFIED_REGTOWN">
                     <div class="attr variable">
             <span class="name">UNSPECIFIED_REGTOWN</span>        =
-<span class="default_value">&#39;(?P&lt;regtown&gt;MILLINOCKET)&#39;</span>
+<span class="default_value">&#39;(?P&lt;regtown&gt;MILLINOCKET|GREENVILLE|MATTAWAMKEAG)&#39;</span>
 
         
     </div>
@@ -1473,14 +1482,14 @@ e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps.</p>
     
 
                 </section>
-                <section id="UNSPECIFIED_COUNTY">
+                <section id="COUNTY_SHORTCODE">
                     <div class="attr variable">
-            <span class="name">UNSPECIFIED_COUNTY</span>        =
+            <span class="name">COUNTY_SHORTCODE</span>        =
 <span class="default_value">&#39;(?P&lt;cty&gt;YOR|CUM|AND|SAG|LIN|OXF|FRA|KEN|KNO|WAL|PEN|SOM|PIS|HAN|WAS|ARO)&#39;</span>
 
         
     </div>
-    <a class="headerlink" href="#UNSPECIFIED_COUNTY"></a>
+    <a class="headerlink" href="#COUNTY_SHORTCODE"></a>
     
     
 
@@ -1521,11 +1530,25 @@ e.g. Millinocket Penobscot Twps and Millinocket Piscataquis Twps.</p>
     
 
                 </section>
+                <section id="PARENTHETICAL_COUNTY_PATTERN">
+                    <div class="attr variable">
+            <span class="name">PARENTHETICAL_COUNTY_PATTERN</span><span class="annotation">: re.Pattern</span>        =
+<span class="default_value">re.compile(&#39;\\((?P&lt;cty&gt;YOR|CUM|AND|SAG|LIN|OXF|FRA|KEN|KNO|WAL|PEN|SOM|PIS|HAN|WAS|ARO)\\)&#39;)</span>
+
+        
+    </div>
+    <a class="headerlink" href="#PARENTHETICAL_COUNTY_PATTERN"></a>
+    
+            <div class="docstring"><p>Matches parenthetical county codes.</p>
+</div>
+
+
+                </section>
                 <section id="MULTI_COUNTY_PATTERN">
                     <div class="attr variable">
             <span class="name">MULTI_COUNTY_PATTERN</span><span class="annotation">: re.Pattern</span>        =
 <input id="MULTI_COUNTY_PATTERN-view-value" class="view-value-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
-            <label class="view-value-button pdoc-button" for="MULTI_COUNTY_PATTERN-view-value"></label><span class="default_value">re.compile(&#39;(?i)(?P&lt;regtown&gt;MILLINOCKET) (?P&lt;cty&gt;YOR|CUM|AND|SAG|LIN|OXF|FRA|KEN|KNO|WAL|PEN|SOM|PIS|HAN|WAS|ARO)\\w* (?P&lt;sos_flag&gt;TWPS)&#39;, re.IGNORECASE)</span>
+            <label class="view-value-button pdoc-button" for="MULTI_COUNTY_PATTERN-view-value"></label><span class="default_value">re.compile(&#39;(?i)(?P&lt;regtown&gt;MILLINOCKET|GREENVILLE|MATTAWAMKEAG) (?P&lt;cty&gt;YOR|CUM|AND|SAG|LIN|OXF|FRA|KEN|KNO|WAL|PEN|SOM|PIS|HAN|WAS|ARO)\\w* (?P&lt;sos_flag&gt;TWPS)&#39;, re.IGNORECASE)</span>
 
         
     </div>
