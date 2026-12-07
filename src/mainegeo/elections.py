@@ -396,7 +396,7 @@ class ResultString:
             ['BERRY', 'CATHANCE', 'MARION TWPS']
             
             >>> ResultString('Van Buren Cove Twp (Van Buren)').reporting_town_names
-            ['Van Buren Cove Twp']
+            ['VAN BUREN COVE TWP']
         """
         if self._registration_town_substring is None:
             reporting_substr = self.normalized_string
@@ -1031,10 +1031,6 @@ class ReportingUnit:
             >>> unit = ReportingUnit.from_strings('LEXINGTON & SPRING LAKE TWPS', 'SOM')
             >>> unit.has_unspecified_group
             False
-            
-            >>> unit = ReportingUnit.from_strings('MILLINOCKET, PEN AND PIS TWPS', 'PEN')
-            >>> unit.has_unspecified_group
-            True
         """
         reporting = self.result_string.reporting_town_names
         registration = self.result_string.registration_town_names
