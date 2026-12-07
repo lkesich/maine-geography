@@ -4,3 +4,4 @@
 - [ ] Island resolution issue (e.g. Louds Island)
 - [ ] Create json representation of TownReference
 - [ ] Frenchtown (Kokadjo) match failure - whether/how to generalize
+- [ ] Big Twenty Twp aliases
