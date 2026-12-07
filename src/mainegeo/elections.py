@@ -235,7 +235,8 @@ from mainegeo.townships import (
     clean_town,
     is_unnamed_township,
     has_alias,
-    extract_alias
+    extract_alias,
+    strip_county_code
 )
 from mainegeo.patterns import (
     KNOWN_TYPOS,
@@ -353,6 +354,10 @@ class ResultString:
             >>> result = ResultString('Medway/Molunkus Twp (ARO)')
             >>> result.registration_town_names
             []
+            
+            >>> result = ResultString('Andover North Surplus Twp (Andover)')
+            >>> result.registration_town_names
+            ['ANDOVER']
         """
         if self._registration_town_substring is None:
             return []
@@ -389,14 +394,21 @@ class ResultString:
             
             >>> ResultString('BERRY/CATHANCE/MARIONTWPS (EAST MACHIAS)').reporting_town_names
             ['BERRY', 'CATHANCE', 'MARION TWPS']
+            
+            >>> ResultString('Van Buren Cove Twp (Van Buren)').reporting_town_names
+            ['Van Buren Cove Twp']
         """
         if self._registration_town_substring is None:
             reporting_substr = self.normalized_string
         else:
-            reporting_substr = re.sub(self._registration_town_substring, '', self.normalized_string)
-
-        reporting = reporting_substr.split(STANDARD_DELIMITER)
-        return list(dict.fromkeys(map(clean_town, reporting)))
+            _registration_substr = re.escape(self._registration_town_substring)
+            reporting_substr = re.sub(_registration_substr, '', self.normalized_string)
+            
+        raw_reporting = reporting_substr.split(STANDARD_DELIMITER)
+        cleaning_methods = [strip_county_code, clean_town]
+        reporting = map(lambda t: chain_operations(t, cleaning_methods), raw_reporting)
+        
+        return list(dict.fromkeys(reporting))
 
     @cached_property
     def _registration_town_substring(self) -> str:
@@ -687,7 +699,7 @@ class ReportingUnit:
             >>> result.registration_town_names
             ['Medway']
             
-            >>> result = ReportingUnit.from_strings('FRANKLIN/T9 T10 SD TWPS', 'HAN')
+            >>> result = ReportingUnit.from_strings('FRANKLIN/T9/T10 SD TWPS', 'HAN')
             >>> result.formatted_string
             'Franklin, T9 SD BPP, T10 SD BPP'
             >>> result.reporting_town_names
@@ -986,9 +998,9 @@ class ReportingUnit:
             >>> unit.has_unspecified_group
             False
             
-            >>> unit = ReportingUnit.from_strings('LEXINGTON & SPRING LAKE TWPS', 'SOM')
+            >>> unit = ReportingUnit.from_strings('MILLINOCKET, PEN AND PIS TWPS', 'PEN')
             >>> unit.has_unspecified_group
-            False
+            True
         """
         reporting = self.result_string.reporting_town_names
         registration = self.result_string.registration_town_names

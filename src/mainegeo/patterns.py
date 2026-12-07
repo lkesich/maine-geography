@@ -98,7 +98,7 @@ Used in `mainegeo.townships.strip_region`."""
 ## Result parsing
 # Building blocks
 LEADING_ZERO: str = '(?<=[^\\d])0(?=\\d)'
-NOT_REPORTING: str = f'(?!AND|&)'
+NOT_REPORTING: str = f'(?!AND\\b|&)'
 PARENTHETICAL: str = f'\\({NOT_REPORTING}[^\\(]+\\)'
 PRECEDES_DASH: str = f'^[^-]+--'
 
@@ -310,7 +310,12 @@ STANDARD_FLAG: str = 'UNSPECIFIED'
 Chosen to avoid overlap with words that may occur naturally in election 
 result strings."""
 
-MULTI_COUNTY_REGISTRATION_TOWNS: list[str] = ['MILLINOCKET', 'GREENVILLE', 'MATTAWAMKEAG']
+MULTI_COUNTY_REGISTRATION_TOWNS: list[str] = [
+    'MILLINOCKET',
+    'GREENVILLE',
+    'MATTAWAMKEAG',
+    'STACYVILLE'
+]
 """ Towns that host unspecified township groups from multiple counties.
 
 As of 2026, the only town that is almost always reported this way is Millinocket,
@@ -328,7 +333,7 @@ SOS_FLAG = f"(?P<sos_flag>{UNSPECIFIED_FLAG})"
 PLURAL_PATTERN: re.Pattern = re.compile(f'\\b{PLURAL}\\b')
 SINGULAR_PATTERN: re.Pattern = re.compile(f'\\b{SINGULAR}\\b')
 
-PARENTHETICAL_COUNTY_PATTERN: re.Pattern = re.compile(f'\\({COUNTY_SHORTCODE}\\)')
+PARENTHETICAL_COUNTY_PATTERN: re.Pattern = re.compile(f' ?\\({COUNTY_SHORTCODE}\\) ?')
 """ Matches parenthetical county codes. """
 
 MULTI_COUNTY_PATTERN: re.Pattern = re.compile(

@@ -47,7 +47,8 @@ from mainegeo.patterns import (
     VALID_AMPERSANDS_PATTERN,
     INVALID_PUNCTUATION_PATTERN,
     CONTAINS_JUNIOR_SUFFIX_PATTERN,
-    ENDSWITH_JUNIOR_SUFFIX_PATTERN
+    ENDSWITH_JUNIOR_SUFFIX_PATTERN,
+    PARENTHETICAL_COUNTY_PATTERN
 )
 
 def is_unnamed_township(town: str) -> bool:
@@ -311,6 +312,25 @@ def normalize_suffix(town: str) -> str:
 
     normalized = replace_all(SUFFIX_REPLACEMENTS, town_name, IGNORECASE)
     return match_case(normalized, town, preserve_mixed_case=False)
+
+def strip_county_code(town: str) -> str:
+    """
+    Strip county code parentheticals.
+    
+    Args:
+        town: A single town or township
+        
+    Returns:
+        Town name with parenthetical county code stripped
+        
+    Examples:
+        >>> strip_county_code('MOLUNKUS TWP (ARO)')
+        'MOLUNKUS TWP'
+        
+        >>> strip_county_code('FRANKLIN')
+        'FRANKLIN'
+    """
+    return PARENTHETICAL_COUNTY_PATTERN.sub('', town)
     
 def strip_town(town: str) -> str:
     """
