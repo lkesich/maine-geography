@@ -12,6 +12,13 @@ class TownType(Enum):
     RESERVATION = "Reservation"
     UNORGANIZED = "Unorganized Township"
     ISLAND = "Island Group"
+    
+ORGANIZED_TOWN_TYPES = frozenset({
+        TownType.TOWN,
+        TownType.CITY,
+        TownType.PLANTATION,
+        TownType.RESERVATION
+    })
 
 @dataclass(frozen=True)
 class Cousub:

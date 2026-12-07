@@ -223,12 +223,12 @@ import re
 import json
 from dataclasses import dataclass, asdict
 from functools import cached_property
-from typing import List, Type
+from typing import List, Type, ClassVar, Optional
 from itertools import filterfalse
 
 from mainegeo._vendor import replace_all, normalize_whitespace, chain_operations
-from mainegeo.matching import get_town_database
-from mainegeo.entities import County, Cousub
+from mainegeo.matching import get_town_database, MatchError
+from mainegeo.entities import County, Cousub, ORGANIZED_TOWN_TYPES
 from mainegeo.townships import (
     clean_code,
     clean_codes,
@@ -527,17 +527,35 @@ class ResultGeo:
             county = County(code=county_code),
             strict = strict
         )
+        
+    @property
+    def identity(self) -> tuple:
+        return ('name', self.name.upper())
 
 @dataclass(frozen=True)
 class Municipality(ResultGeo):
+    allowed_types: ClassVar[Optional[frozenset]] = None
+    
     @cached_property
     def matched_town(self):
-        return get_town_database().match(
+        match = get_town_database().match(
             self.name,
             self.county.fips,
             cleaned = True,
             strict = self.strict
         )
+        if match is not None and self.allowed_types and match.town_type not in self.allowed_types:
+            if self.strict:
+                raise MatchError(message=f'{self.name} matched {match.name} '
+                            f'({match.town_type.value}), which cannot be a registration town.')
+            return None
+        return match
+        
+    @property
+    def identity(self) -> tuple:
+        if self.matched_geocode:
+            return ('geocode', self.matched_geocode)
+        return super().identity
     
     @property
     def is_matched(self):
@@ -583,6 +601,10 @@ class Municipality(ResultGeo):
 @dataclass(frozen=True)
 class NamedTownship(Municipality):
     pass
+
+@dataclass(frozen=True)
+class RegistrationTown(NamedTownship):
+    allowed_types: ClassVar[Optional[frozenset]] = ORGANIZED_TOWN_TYPES
     
 @dataclass(frozen=True)
 class UnnamedTownship(Municipality):
@@ -605,6 +627,12 @@ class UnspecifiedGroup(ResultGeo):
         return FORMATTED_GROUP_PATTERN.match(self.name)
     
     @property
+    def identity(self) -> tuple:
+        if self._format_match is None:
+            return super().identity
+        return ('group', self.group_registration_town.identity, self.group_county.fips)
+    
+    @property
     def is_resolved(self) -> bool:
         return False
     
@@ -620,7 +648,7 @@ class UnspecifiedGroup(ResultGeo):
     @property
     def group_registration_town(self) -> NamedTownship:
         reg_town_name = self._format_match.group('regtown')
-        return NamedTownship(
+        return RegistrationTown(
             name = reg_town_name,
             county = self.county,
             strict = self.strict
@@ -636,7 +664,6 @@ class UnspecifiedGroup(ResultGeo):
             county = ' '
             
         formatted = f'{STANDARD_FLAG}{county}{UNSPECIFIED_FLAG}'
-        #formatted = f'{STANDARD_FLAG} {UNSPECIFIED_FLAG}'
         return formatted.title()
     
     @property
@@ -886,6 +913,10 @@ class ReportingUnit:
             >>> args = ('WYMAN TWP, WYMAN TWP', 'FRA')
             >>> ReportingUnit.from_strings(*args).reporting_town_names
             ['Wyman Twp']
+            
+            >>> args = ('Springfield/Kingman/Prentiss, SPRINGFIELD/ KINGMAN TWP / PRENTISS TWP', 'PEN')
+            >>> ReportingUnit.from_strings(*args).reporting_town_names
+            ['Springfield', 'Kingman Twp', 'Prentiss Twp T7 R3 NBPP']
         """
         return [town.consensus_name for town in self.reporting_towns]
     
@@ -903,7 +934,7 @@ class ReportingUnit:
         """
         towns = set()
         for name in self.result_string.registration_town_names:
-            regtown = NamedTownship(name, self.county, strict = self.strict)
+            regtown = RegistrationTown(name, self.county, strict = self.strict)
             towns.add(regtown)
         
         for group in self.unspecified_groups:
@@ -928,8 +959,11 @@ class ReportingUnit:
                 ResultClass = ReportingUnit._classify_fragment(name)
                 reporting_town = ResultClass(name, self.county, strict = self.strict)
                 towns.append(reporting_town)
+                
+            all_towns = ReportingUnit._deduplicate(towns)
+            unique_towns = all_towns[0]
         
-        return list(dict.fromkeys(towns))
+        return unique_towns
     
     @cached_property
     def specified_reporting_towns(self) -> List[Municipality]:
@@ -1139,3 +1173,14 @@ class ReportingUnit:
             return UnspecifiedGroup
         else:
             return NamedTownship
+        
+    @staticmethod
+    def _deduplicate(towns: list[ResultGeo]):
+        seen, unique, duplicates = set(), [], []
+        for town in towns:
+            if town.identity in seen:
+                duplicates.append(town)
+            else:
+                seen.add(town.identity)
+                unique.append(town)
+        return unique, duplicates
