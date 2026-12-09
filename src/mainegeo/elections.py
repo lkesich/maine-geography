@@ -645,7 +645,7 @@ class UnspecifiedGroup(ResultGeo):
         county_code = self._format_match.group('cty') or self.county.code
         return County(code = county_code)
     
-    @property
+    @cached_property
     def group_registration_town(self) -> NamedTownship:
         reg_town_name = self._format_match.group('regtown')
         return RegistrationTown(
@@ -663,7 +663,7 @@ class UnspecifiedGroup(ResultGeo):
         else:
             county = ' '
             
-        formatted = f'{STANDARD_FLAG}{county}{UNSPECIFIED_FLAG}'
+        formatted = f'{STANDARD_FLAG}{county}{UNSPECIFIED_FLAG} [{regtown}]'
         return formatted.title()
     
     @property
@@ -738,15 +738,17 @@ class ReportingUnit:
             >>> result.formatted_string
             'Millinocket, Unspecified Piscataquis County Twps [Millinocket]'
             >>> result.reporting_town_names
-            ['Millinocket', 'Unspecified Piscataquis County Twps']
+            ['Millinocket', 'Unspecified Piscataquis County Twps [Millinocket]']
             >>> result.registration_town_names
             ['Millinocket']
             >>> len(result.unspecified_groups)
             1
             
             >>> result = ReportingUnit.from_strings('MILLINOCKET/PIS TWPS/PEN TWPS', 'PEN')
-            >>> result.reporting_town_names
-            ['Millinocket', 'Unspecified Piscataquis County Twps', 'Unspecified Penobscot County Twps']
+            >>> result.reporting_town_names # doctest: +NORMALIZE_WHITESPACE
+            ['Millinocket',
+            'Unspecified Piscataquis County Twps [Millinocket]',
+            'Unspecified Penobscot County Twps [Millinocket]']
             >>> result.registration_town_names
             ['Millinocket']
             >>> len(result.unspecified_groups)
@@ -756,7 +758,7 @@ class ReportingUnit:
             >>> result.formatted_string
             'Unspecified Twps [Medway]'
             >>> result.reporting_town_names
-            ['Unspecified Twps']
+            ['Unspecified Twps [Medway]']
             >>> result.registration_town_names
             ['Medway']
             >>> len(result.unspecified_groups)
@@ -766,7 +768,7 @@ class ReportingUnit:
             >>> result.formatted_string
             'Unspecified Penobscot County Twps [Millinocket]'
             >>> result.reporting_town_names
-            ['Unspecified Penobscot County Twps']
+            ['Unspecified Penobscot County Twps [Millinocket]']
             >>> result.registration_town_names
             ['Millinocket']
             >>> len(result.unspecified_groups)
@@ -827,12 +829,13 @@ class ReportingUnit:
             'Burlington, T3 ND BPP'
         """
         reporting = [
-            town + f' [{self.registration_string}]'
+            name + f' [{self.registration_string}]'
             if
                 len(self.registration_town_names) > 0
-                and town not in self.registration_town_names
-            else town
-            for town in self.reporting_town_names
+                and name not in self.registration_town_names
+                and type(town) != UnspecifiedGroup
+            else name
+            for town, name in zip(self.reporting_towns, self.reporting_town_names)
         ]
         return STANDARD_DELIMITER.join(reporting)
     
@@ -852,15 +855,17 @@ class ReportingUnit:
             
             >>> args = ('JACKMAN TWPS', 'SOM')
             >>> ReportingUnit.from_strings(*args).reporting_string
-            'Unspecified Twps'
+            'Unspecified Twps [Jackman]'
             
             >>> args = ('MILLINOCKET/PISCATAQUIS TWPS', 'PEN')
             >>> ReportingUnit.from_strings(*args).reporting_string
-            'Millinocket, Unspecified Piscataquis County Twps'
+            'Millinocket, Unspecified Piscataquis County Twps [Millinocket]'
             
             >>> args = ('MILLINOCKET/PEN TWPS/PIS TWPS', 'PEN')
-            >>> ReportingUnit.from_strings(*args).reporting_string
-            'Millinocket, Unspecified Penobscot County Twps, Unspecified Piscataquis County Twps'
+            >>> ReportingUnit.from_strings(*args).reporting_string   # doctest: +NORMALIZE_WHITESPACE
+            'Millinocket, 
+            Unspecified Penobscot County Twps [Millinocket], 
+            Unspecified Piscataquis County Twps [Millinocket]'
             
             >>> args = ('Steuben/T7 SD (HAN)/T10 SD (HAN)', 'WAS')
             >>> ReportingUnit.from_strings(*args).reporting_string
@@ -1000,7 +1005,7 @@ class ReportingUnit:
             >>> [group.name for group in groups]
             ['UNSPECIFIED MILLINOCKET TWPS [PEN]']
             >>> [group.canonical_name for group in groups]
-            ['Unspecified Penobscot County Twps']
+            ['Unspecified Penobscot County Twps [Millinocket]']
             >>> [group.group_registration_town.canonical_name for group in groups]
             ['Millinocket']
         """
@@ -1065,7 +1070,10 @@ class ReportingUnit:
             'reporting':        [town.to_dict() for town in self.reporting_towns],
             'registration':     [town.to_dict() for town in self.registration_towns],
             'county':           asdict(self.county),
-            'is_matched':       self.is_matched
+            'is_matched':       self.is_matched,
+            'n_reporting':      len(self.reporting_towns),
+            'n_registration':   len(self.registration_towns),
+            'n_groups':         len(self.unspecified_groups)
         }
         
     def to_json(self) -> str:
