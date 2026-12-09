@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mainegeo"
-version = "0.0.15"
+version = "0.0.16"
 authors = [
   { name="Lydia-Rose Kesich", email="lkesich@mainevotes.net" }
 ]
@@ -12,9 +12,6 @@ description = "Package for parsing and standardizing Maine place names in public
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.9"
-dependencies = [
-    "ruamel.yaml >= 0.18"
-]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Typing :: Typed"

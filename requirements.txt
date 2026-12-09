@@ -3,5 +3,4 @@ twine
 mypy
 pdoc
 ipykernel
-pyyaml
-ruamel.yaml
+PyYAML >= 5.1

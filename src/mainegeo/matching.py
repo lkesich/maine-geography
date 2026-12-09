@@ -16,7 +16,7 @@ from typing import List, Dict, Optional, ClassVar
 from pathlib import Path
 import json
 import threading
-from ruamel.yaml import YAML
+import yaml
 from mainegeo.paths import TOWNSHIPS_JSON, TOWNSHIPS_YAML
 from mainegeo.entities import (County, Cousub, TownType)
 from mainegeo.townships import (
@@ -28,14 +28,24 @@ from mainegeo.townships import (
     extract_alias
 )
 
-def _yaml() -> YAML:
-    """
-    Return a new YAML instance.
+_YamlLoader = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
 
-    ruamel `YAML` objects keep parser and emitter state on the instance, so one
-    shared instance is not safe to use from more than one thread at a time.
+class _YamlDumper(yaml.SafeDumper):
     """
-    return YAML()
+    SafeDumper that always quotes strings made only of digits.
+
+    PyYAML follows YAML 1.1, where a code like 07801 is not a valid number, so it
+    would write the string unquoted. YAML 1.2 readers parse that as the integer
+    7801 and lose the leading zero. Quoting keeps geocodes as strings for every
+    reader, and keeps `TownDatabase.save_to_yaml` output identical to the shipped
+    townships.yaml.
+    """
+
+def _represent_str(dumper: yaml.SafeDumper, value: str) -> yaml.ScalarNode:
+    style = "'" if value.isdigit() else None
+    return dumper.represent_scalar('tag:yaml.org,2002:str', value, style=style)
+
+_YamlDumper.add_representer(str, _represent_str)
 
 class MatchError(Exception):
     def __init__(self, message):
@@ -187,7 +197,7 @@ class TownDatabase:
         file_path = file_path or cls.YAML_PATH
          
         with open(file_path, 'r') as f:
-            data = _yaml().load(f)
+            data = yaml.load(f, Loader = _YamlLoader)
             towns = []
             
             for yml in data['towns']:
@@ -226,7 +236,13 @@ class TownDatabase:
         file_path.parent.mkdir(parents = True, exist_ok = True)
         
         with open(file_path, 'w') as f:
-            _yaml().dump(serializable_data, f)
+            yaml.dump(
+                serializable_data,
+                f,
+                Dumper = _YamlDumper,
+                sort_keys = False,
+                allow_unicode = True
+            )
 
     def _process_data(self):
         if self.data is not None:

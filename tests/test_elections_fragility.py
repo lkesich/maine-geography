@@ -69,23 +69,15 @@ KNOWN_UNMATCHED = {
     # matched at HEAD; the new " AND " delimiter splits them (working-tree regression).
 }
 
-KNOWN_DUPLICATES = {
-    ('GRINDSTONE TWP/ HERSEYTOWN TWP/ SOLDIERTOWN TWP/ T2 R7 WELS', 'PEN'):
-        'Dedup is on raw token names, not matched geocode: Soldiertown listed twice',
-    ('Penobscot Nation Voting District, PENOBSCOT NATION / ARGYLE TWP', 'PEN'):
-        'Dedup is on raw token names, not matched geocode: Penobscot Nation listed twice',
-    ('Springfield/Kingman/Prentiss, SPRINGFIELD/ KINGMAN TWP / PRENTISS TWP', 'PEN'):
-        'Dedup is on raw token names, not matched geocode: Kingman and Prentiss listed twice',
-}
-
-
 @pytest.mark.parametrize('raw,county', _xfail_known(SAMPLE_UNITS, KNOWN_UNMATCHED))
 def test_sample_unit_is_matched(raw, county):
     assert parse(raw, county).is_matched, parse(raw, county).formatted_string
 
 
-@pytest.mark.parametrize('raw,county', _xfail_known(SAMPLE_UNITS, KNOWN_DUPLICATES))
+@pytest.mark.parametrize('raw,county', SAMPLE_UNITS, ids=[f'{c}|{r}' for r, c in SAMPLE_UNITS])
 def test_sample_unit_has_no_duplicate_towns(raw, county):
+    """Fragments that match the same town must be listed once (e.g. 'SOLDIERTOWN TWP' and
+    'T2 R7 WELS' are the same township)."""
     unit = parse(raw, county)
     geocodes = [t.matched_geocode for t in unit.reporting_towns
                 if not isinstance(t, UnspecifiedGroup) and t.is_matched]
@@ -201,8 +193,6 @@ def test_formatted_output_reparses():
     assert_not_silently_wrong('T7 SD BPP [Steuben]', 'WAS', 'T7 SD BPP [Steuben]')
 
 
-@xfail('Any parenthetical that is not a code or county abbreviation is assumed to be a '
-       'registration town, even when it names an unorganized township')
 @pytest.mark.parametrize('raw,county,formatted', [
     ('Caribou (Connor Twp)', 'ARO', 'Caribou, Connor Twp'),
     ('Dennysville (Edmunds Twp)', 'WAS', 'Dennysville, Edmunds Twp'),
@@ -210,26 +200,32 @@ def test_formatted_output_reparses():
     ('Sherman (Benedicta & Silver Ridge Twp)', 'ARO', 'Sherman, Benedicta Twp, Silver Ridge Twp'),
 ])
 def test_parenthetical_township_is_not_a_registration_town(raw, county, formatted):
+    """Any parenthetical that is not a code or county abbreviation is assumed to be a
+    registration town. When it names an unorganized township, the unit must not be
+    silently matched (currently unmatched, via the organized-registration-town guard)."""
     assert_not_silently_wrong(raw, county, formatted)
 
 
-@xfail('Named alias in parentheses after a code is treated as a registration town')
 @pytest.mark.parametrize('raw,county,formatted', [
     ('T7 R3 NBPP (Prentiss Twp)', 'PEN', 'Prentiss Twp T7 R3 NBPP'),
     ('T17 R5 (Cross Lake Twp)', 'ARO', 'Cross Lake Twp'),
 ])
 def test_parenthetical_named_alias(raw, county, formatted):
+    """A named alias in parentheses after a code is read as a registration town; the unit
+    must not be silently matched (currently unmatched, via the organized-registration-town
+    guard)."""
     assert_not_silently_wrong(raw, county, formatted, registration=[])
 
 
-@xfail('A lone token containing TWPS is always treated as an unspecified group, so a '
-       'pluralised named township becomes "Unspecified Twps [<that township>]"')
 @pytest.mark.parametrize('raw,county,formatted', [
     ('Molunkus Twps', 'PEN', 'Molunkus Twp'),
     ('Wyman Twps', 'FRA', 'Wyman Twp'),
     ('Prentiss Twps', 'PEN', 'Prentiss Twp T7 R3 NBPP'),
 ])
 def test_plural_named_township_is_not_a_group(raw, county, formatted):
+    """A lone token containing TWPS is treated as an unspecified group hosted by that
+    township; the unit must not be silently matched (currently unmatched, via the
+    organized-registration-town guard)."""
     assert_not_silently_wrong(raw, county, formatted)
 
 
@@ -253,8 +249,9 @@ def test_county_hint_is_used_for_matching(raw, county, formatted):
     assert_not_silently_wrong(raw, county, formatted)
 
 
-@xfail('"&" inside a combined-range code splits it, and both halves match the same township')
 def test_combined_range_township_not_duplicated():
+    """An "&" inside a combined-range code splits it, and both halves match the same
+    township; the township must be listed once."""
     assert_not_silently_wrong('T20 R11 & R12 WELS', 'ARO', 'Big Twenty Twp')
 
 
@@ -283,15 +280,16 @@ def test_invalid_county_code_is_rejected(county):
 # 4. Pre-existing loud failures (wrong, but at least visible)
 # --------------------------------------------------------------------------------------
 
-@xfail('Registration substring is reused as an unescaped regex: "(VAN BUREN)" is a capture '
-       'group that deletes every VAN BUREN in the string, leaving "COVE TWP"')
 def test_registration_town_that_prefixes_reporting_town():
+    """The registration substring must be removed literally: as an unescaped regex,
+    "(VAN BUREN)" was a capture group that deleted every VAN BUREN, leaving "COVE TWP"."""
     assert parse('Van Buren Cove Twp (Van Buren)', 'ARO').formatted_string == \
         'Van Buren Cove Twp [Van Buren]'
 
 
-@xfail('NOT_REPORTING lookahead (?!AND|&) has no word boundary, so "(ANDOVER)" is ignored')
 def test_registration_town_starting_with_and():
+    """NOT_REPORTING must only skip a parenthetical starting with the word AND, not a town
+    such as ANDOVER."""
     assert parse('Andover North Surplus Twp (Andover)', 'OXF').formatted_string == \
         'Andover North Surplus Twp [Andover]'
 

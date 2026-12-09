@@ -7,7 +7,7 @@ __all__ = [
 ]
 
 import json
-from ruamel.yaml import YAML
+import yaml
 from dataclasses import dataclass
 from functools import cache, cached_property
 from typing import ClassVar
@@ -20,9 +20,6 @@ from mainegeo.paths import (
     COUNTIES_JSON,
     TOWNSHIPS_JSON
 )
-
-yaml = YAML()
-yaml.indent(mapping = 2, sequence = 4)
 
 @dataclass
 class Lookup:
@@ -43,7 +40,7 @@ class Lookup:
         if extension == '.json':
             return json.load
         elif extension in ('.yaml', '.yml'):
-            return yaml.load
+            return yaml.safe_load
         else:
             raise ValueError(f'Unsupported extension: {extension}')
     
@@ -68,36 +65,6 @@ class Overrides(Lookup):
     ambiguous_groups: list[dict] = None
     
     DATA_SOURCE: ClassVar[Path] = OVERRIDES_YAML
-    
-    def add_typo(self, original: str, replacement: str, notes: str = None):
-        data = self.load_data()
-        entry_template = {
-            'original': original,
-            'replacement': replacement,
-            'notes': notes
-        }
-        entry = {k: v for k, v in entry_template.items() if v is not None}
-        data['known_typos'].append(entry)
-        
-        with open(self.DATA_SOURCE, 'w') as f:
-            yaml.dump(data, f)
-            
-        self.__post_init__()
-            
-    def add_group_pattern(self, pattern: str, replacement: str, notes: str = None):
-        data = self.load_data()
-        entry_template = {
-            'pattern': pattern,
-            'replacement': replacement,
-            'notes': notes
-        }
-        entry = {k: v for k, v in entry_template.items() if v is not None}
-        data['ambiguous_groups'].append(entry)
-        
-        with open(self.DATA_SOURCE, 'w') as f:
-            yaml.dump(data, f)
-        
-        self.__post_init__()
 
 @dataclass       
 class TownshipData(Lookup):
