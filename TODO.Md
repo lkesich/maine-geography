@@ -2,6 +2,6 @@
 - [ ] Remove overrides (or switch to accepting an external YAML file?)
     - [ ] Remove ruamel dependency
 - [ ] Island resolution issue (e.g. Louds Island)
-- [ ] Create json representation of TownReference
 - [ ] Frenchtown (Kokadjo) match failure - whether/how to generalize
 - [ ] Big Twenty Twp aliases
+- [ ] T9 ED BPP missing as an alias of Trescott

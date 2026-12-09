@@ -11,10 +11,11 @@ __all__ = [
 ]
 
 from dataclasses import dataclass
-from functools import cached_property, cache
+from functools import cached_property
 from typing import List, Dict, Optional, ClassVar
 from pathlib import Path
 import json
+import threading
 from ruamel.yaml import YAML
 from mainegeo.paths import TOWNSHIPS_JSON, TOWNSHIPS_YAML
 from mainegeo.entities import (County, Cousub, TownType)
@@ -27,7 +28,14 @@ from mainegeo.townships import (
     extract_alias
 )
 
-yaml = YAML()
+def _yaml() -> YAML:
+    """
+    Return a new YAML instance.
+
+    ruamel `YAML` objects keep parser and emitter state on the instance, so one
+    shared instance is not safe to use from more than one thread at a time.
+    """
+    return YAML()
 
 class MatchError(Exception):
     def __init__(self, message):
@@ -179,7 +187,7 @@ class TownDatabase:
         file_path = file_path or cls.YAML_PATH
          
         with open(file_path, 'r') as f:
-            data = yaml.load(f)
+            data = _yaml().load(f)
             towns = []
             
             for yml in data['towns']:
@@ -218,7 +226,7 @@ class TownDatabase:
         file_path.parent.mkdir(parents = True, exist_ok = True)
         
         with open(file_path, 'w') as f:
-            yaml.dump(serializable_data, f)
+            _yaml().dump(serializable_data, f)
 
     def _process_data(self):
         if self.data is not None:
@@ -373,6 +381,25 @@ class TownDatabase:
         if match:
             return match.name
 
-@cache        
+_town_database: Optional[TownDatabase] = None
+_town_database_lock = threading.Lock()
+
 def get_town_database() -> TownDatabase:
-    return TownDatabase.build()
+    """
+    Return the shared `TownDatabase`, building it on first use.
+
+    Safe to call from multiple threads: the database is built once, and every
+    caller receives the same instance.
+
+    Examples:
+        >>> get_town_database() is get_town_database()
+        True
+    """
+    global _town_database
+    if _town_database is None:
+        with _town_database_lock:
+            if _town_database is None:
+                towndb = TownDatabase.build()
+                towndb.alias_lookup  # finish lazy setup before other threads can see it
+                _town_database = towndb
+    return _town_database
