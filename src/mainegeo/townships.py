@@ -44,7 +44,9 @@ from mainegeo.patterns import (
     SUFFIX_REPLACEMENTS,
     SUFFIX_PATTERN,
     LAST_REGION_PATTERN,
-    VALID_AMPERSANDS_PATTERN,
+    BARE_RANGE_PATTERN,
+    BARE_RANGE_FORMAT,
+    VALID_CONJUNCTIONS_PATTERN,
     INVALID_PUNCTUATION_PATTERN,
     CONTAINS_JUNIOR_SUFFIX_PATTERN,
     ENDSWITH_JUNIOR_SUFFIX_PATTERN,
@@ -92,10 +94,14 @@ def clean_code(town: str) -> str:
         
         >>> clean_code('FLETCHERS LANDING TWP (T8 SD)')
         'T8 SD'
+        
+        >>> clean_code('T20 R11 & 12 WELS')
+        'T20 R11 R12 WELS'
     """
     if is_unnamed_township(town) is False:
         return town
     else:
+        town = BARE_RANGE_PATTERN.sub(BARE_RANGE_FORMAT, town)
         elements = UNNAMED_ELEMENTS_PATTERN.findall(town)
         formatted_elements = [CLEAN_TOWNSHIP_PATTERN.sub('', e) for e in elements]
         return ' '.join(formatted_elements)
@@ -176,6 +182,7 @@ def extract_alias(town: str) -> str:
         'PRENTISS TWP'
     """
     if has_alias(town):
+        
         return squish(NON_ALIAS_PATTERN.sub('', town))    
     
 def clean_township(town: str) -> str:
@@ -197,6 +204,9 @@ def clean_township(town: str) -> str:
         
         >>> clean_township('CROSS LAKE TWP (T17 R5)')
         'CROSS LAKE TWP T17 R5'
+        
+        >>> clean_township('T20 R11 & R12 WELS')
+        'T20 R11 R12 WELS'
     """
     if is_unnamed_township(town) is False:
         return town
@@ -340,7 +350,7 @@ def strip_town(town: str) -> str:
         1. Strip leading and trailing whitespace and squish internal whitespace
         2. Replace ampersands ('&') that are recognized as part of a canonical town
             name with 'and'
-        3. Strip all punctuation except hyphens ('-') that are recognized as 
+        2. Strip all punctuation except hyphens and ampersands that are recognized as 
             part of a canonical town name
 
     Args:
@@ -360,7 +370,7 @@ def strip_town(town: str) -> str:
         'Taunton and Raynham Academy Grant'
     """
     town_name = normalize_whitespace(town)
-    town_name = VALID_AMPERSANDS_PATTERN.sub('and', town_name)
+    town_name = VALID_CONJUNCTIONS_PATTERN.sub('and', town_name)
     town_name = INVALID_PUNCTUATION_PATTERN.sub('', town_name)
     town_name = town_name.strip()
     return match_case(town_name, town, preserve_mixed_case=False)
@@ -393,6 +403,12 @@ def clean_town(town: str) -> str:
         
         >>> clean_town('King & Bartlett Township')
         'King and Bartlett Twp'
+        
+        >>> clean_town('T20 R11 & R12 WELS')
+        'T20 R11 R12 WELS'
+        
+        >>> clean_town('TA R8 AND R9 WELS')
+        'TA R8 R9 WELS'
         
         >>> clean_town('MARIONTWPS ()')
         'MARION TWPS'

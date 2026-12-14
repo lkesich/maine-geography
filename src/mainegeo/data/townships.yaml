@@ -1128,27 +1128,15 @@ towns:
     basename: Northwest Aroostook
     geoclass: Z3
   aliases:
-  - '12'
-  - 12 WELS
-  - 12 WELS T20 R11
-  - 12 WELS T20 R11 WELS
   - BIG TWENTY
   - BIG TWENTY TOWNSHIP
   - BIG TWENTY TWP
-  - R12
-  - R12 WELS
-  - R12 WELS R12
-  - R12 WELS R12 WELS
-  - R12 WELS T20 R11 R12
-  - R12 WELS T20 R11 R12 WELS
-  - T20 R11
   - T20 R11 & 12
   - T20 R11 & 12 WELS
   - T20 R11 & R12
   - T20 R11 & R12 WELS
   - T20 R11 R12
   - T20 R11 R12 WELS
-  - T20 R11 WELS
   - TOWNSHIP OF BIG TWENTY
 - name: Big W Twp
   geocode: '25810'
@@ -6571,21 +6559,9 @@ towns:
     basename: North Penobscot
     geoclass: Z3
   aliases:
-  - AND R9
-  - AND R9 WELS
-  - AND R9 WELS R9
-  - AND R9 WELS R9 WELS
-  - AND R9 WELS TA R8 R9
-  - AND R9 WELS TA R8 R9 WELS
   - LONG A
   - LONG A TOWNSHIP
   - LONG A TWP
-  - R9
-  - R9 WELS
-  - R9 WELS R9
-  - R9 WELS R9 WELS
-  - R9 WELS TA R8 R9
-  - R9 WELS TA R8 R9 WELS
   - TA R8 AND R9
   - TA R8 AND R9 WELS
   - TA R8 R9

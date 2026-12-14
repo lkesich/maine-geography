@@ -256,7 +256,8 @@ from mainegeo.patterns import (
     SINGULAR,
     PLURAL_PATTERN,
     SINGULAR_PATTERN,
-    VALID_AMPERSANDS_PATTERN,
+    VALID_CONJUNCTIONS_PATTERN,
+    PROTECTED_CONJUNCTION,
     FORMATTED_GROUP_PATTERN
 )
 
@@ -495,19 +496,31 @@ class ResultString:
         Args:
             result_str: Delimited result string with one or more towns or townships
         """
-        result = VALID_AMPERSANDS_PATTERN.sub('AND', normalize_whitespace(result_str))
-        return DROP_CHARACTERS_PATTERN.sub('', result)
+        return DROP_CHARACTERS_PATTERN.sub('', normalize_whitespace(result_str))
 
     @staticmethod
     def _normalize_delimiters(result_str: str) -> str:
         """
         Replace all delimiters in result string with standard delimiter.
 
+        An '&' or 'AND' that joins parts of a single geography is swapped for
+        `mainegeo.patterns.PROTECTED_CONJUNCTION` before delimiters are replaced,
+        then restored as 'AND'.
+
         Args:
             result_str: Delimited result string with one or more towns or townships
+
+        Examples:
+            >>> ResultString._normalize_delimiters('JACKMAN AND KING & BARTLETT TWP')
+            'JACKMAN, KING AND BARTLETT TWP'
+
+            >>> ResultString._normalize_delimiters('TA R8 AND R9 WELS AND T3 R4 BKP WKR')
+            'TA R8 AND R9 WELS, T3 R4 BKP WKR'
         """
-        delimit = NONSTANDARD_DELIMITER_PATTERN.sub(STANDARD_DELIMITER, result_str)
-        cleanup = ORPHAN_PARENTHESIS_PATTERN.sub(r'\g<result>', delimit)
+        protected = VALID_CONJUNCTIONS_PATTERN.sub(PROTECTED_CONJUNCTION, result_str)
+        delimit = NONSTANDARD_DELIMITER_PATTERN.sub(STANDARD_DELIMITER, protected)
+        restored = delimit.replace(PROTECTED_CONJUNCTION, 'AND')
+        cleanup = ORPHAN_PARENTHESIS_PATTERN.sub(r'\g<result>', restored)
         return cleanup
     
     @staticmethod

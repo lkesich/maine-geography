@@ -328,6 +328,8 @@ class TownDatabase:
             True
             >>> towndb.match('Prentiss Twp', county_fips = 19, cleaned = True).name
             'Prentiss Twp T7 R3 NBPP'
+            >>> towndb.match('TA R8 & R9 WELS', cleaned = True).name
+            'Long A Twp'
         """
         town_name = town.upper() if cleaned else clean_town(town.upper())
 

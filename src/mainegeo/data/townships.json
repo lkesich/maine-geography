@@ -16004,7 +16004,7 @@
   "historical_names": [],
   "islands": [],
   "villages": [],
-  "gnis_variants": ["Big Twenty Township", "Township of Big Twenty", "Big Twenty", "T20 R11 \u0026 R12 WELS", "T20 R11 \u0026 12 WELS"],
+  "gnis_variants": ["Big Twenty Township", "Township of Big Twenty", "Big Twenty", "T20 R11 & R12 WELS", "T20 R11 & 12 WELS"],
   "misspellings": []
 }, {
   "town_geocode": "03854",
@@ -23403,8 +23403,8 @@
   "misspellings": []
 }, {
   "town_geocode": "25803",
-  "town": "Taunton \u0026 Raynham Academy Grant",
-  "maine_gis_name": "Taunton \u0026 Raynham Academy Grant",
+  "town": "Taunton & Raynham Academy Grant",
+  "maine_gis_name": "Taunton & Raynham Academy Grant",
   "cousub_geocode": "2302551114",
   "cousub_name": "Northeast Somerset UT",
   "cousub_basename": "Northeast Somerset",
@@ -24505,8 +24505,8 @@
   "misspellings": []
 }, {
   "town_geocode": "25830",
-  "town": "King \u0026 Bartlett Twp",
-  "maine_gis_name": "King \u0026 Bartlett Twp",
+  "town": "King & Bartlett Twp",
+  "maine_gis_name": "King & Bartlett Twp",
   "cousub_geocode": "2302553636",
   "cousub_name": "Northwest Somerset UT",
   "cousub_basename": "Northwest Somerset",

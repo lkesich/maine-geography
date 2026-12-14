@@ -6,7 +6,6 @@ __docformat__ = 'google'
 import re
 from mainegeo.lookups import (
     CountyData,
-    TownshipData,
     Overrides
 )
 
@@ -67,6 +66,16 @@ RANGE: str = f"(?:R.?[\\d]{{1,2}})"
 Ranges are counted from the easterly line toward the west,
 numbered 1-19 (e.g., R1, R19)."""
 
+RANGE_CONJUNCTION: str = "(?:\\s*&\\s*|\\s+AND\\s+)"
+""" Uncompiled regex building block for the '&' or 'AND' that joins the two ranges
+of a multi-range township, e.g. 'T20 R11 & R12 WELS' or 'TA R8 AND R9 WELS'."""
+
+SECOND_RANGE: str = f"(?:(?:{FUZZY}|{RANGE_CONJUNCTION}){RANGE}|{RANGE_CONJUNCTION}\\d{{1,2}}(?!\\d))"
+""" Uncompiled regex building block for the second range of a multi-range township.
+
+The 'R' may be left off the second range when the two are joined by a conjunction,
+e.g. 'T20 R11 & 12 WELS'."""
+
 TOWNSHIP_STANDARD: str = "(?:T.?\\d{1,2})"
 TOWNSHIP_ALTERNATE: str = f"(?<!\\w)T[ABCDX](?![a-z])"
 TOWNSHIP: str = f"(?:{TOWNSHIP_STANDARD}|{TOWNSHIP_ALTERNATE})"
@@ -76,7 +85,7 @@ Townships are designated by:
     - Numbers 1-19 from south to north (e.g., T1, T19)
     - Occasional letter designations (TA, TB, TC, TD, TX)"""
 
-UNNAMED: str = f"((?:{TOWNSHIP})(?:{FUZZY}{RANGE})?(?:{FUZZY}{REGION}){{0,2}})"
+UNNAMED: str = f"((?:{TOWNSHIP})(?:{FUZZY}{RANGE}{SECOND_RANGE}?)?(?:{FUZZY}{REGION}){{0,2}})"
 UNNAMED_ELEMENTS: str = f"(?:{'|'.join([TOWNSHIP, RANGE, REGION])})"
 
 # Patterns
@@ -89,6 +98,20 @@ UNNAMED_ELEMENTS_PATTERN: re.Pattern = re.compile(UNNAMED_ELEMENTS, re.I)
 """ Compiled regex matching any unnamed township name element.
 
 Used in `mainegeo.townships.clean_code`."""
+
+BARE_RANGE_PATTERN: re.Pattern = re.compile(
+    f"(?P<range>{RANGE}){RANGE_CONJUNCTION}(?P<number>\\d{{1,2}})(?!\\d)", re.I
+    )
+""" Compiled regex matching a pair of ranges whose second range has no 'R', e.g. 'R11 & 12'.
+
+Capture groups:
+    * range
+    * number
+
+Used in `mainegeo.townships.clean_code`."""
+
+BARE_RANGE_FORMAT: str = r"\g<range> R\g<number>"
+""" Replacement for `BARE_RANGE_PATTERN` that restores the second range's 'R'."""
 
 LAST_REGION_PATTERN: re.Pattern = re.compile(f" {REGION}$", re.I)
 """ Compiled regex matching the last region code in an unnamed township name.
@@ -105,8 +128,12 @@ PRECEDES_DASH: str = f'^[^-]+--'
 STANDARD_DELIMITER: str = ", "
 """ Preferred delimiter character; all other delimiters will be replaced by this."""
 
-NONSTANDARD_DELIMITERS: str = ["&", "/", "(AND ", "(INC "]
-""" Substrings that are sometimes used by the SoS to delimit reporting towns."""
+NONSTANDARD_DELIMITERS: str = ["&", "/", " AND ", "(AND ", "(INC "]
+""" Substrings that are sometimes used by the SoS to delimit reporting towns.
+
+Ampersands and 'AND' that validly occur in a single geography (e.g. `King & Bartlett Twp`,
+`TA R8 AND R9 WELS`) are shielded from these delimiters by
+`mainegeo.patterns.VALID_CONJUNCTIONS_PATTERN`."""
 
 MEANINGFUL_CHARACTERS: list[str] = ["(", ")", "-", "&", "/", ","]
 """ Punctuation characters used by the SoS to communicate info about a reporting unit.
@@ -117,6 +144,9 @@ Examples:
     * BLAINE -- E TWP: double hyphens indicate registration town
 
 These characters should not be stripped until this info has been parsed out."""
+
+PROTECTED_CONJUNCTION: str = "_AND_"
+""" Placeholder for a protected '&' or 'AND' while delimiters are normalized."""
 
 # Patterns
 REGISTRATION_PATTERN: re.Pattern = re.compile(f'{PARENTHETICAL}|{PRECEDES_DASH}', re.I)
@@ -190,6 +220,30 @@ but refer to the same place and are often used interchangeably by the SoS."""
 DIRECTIONS: list[str] = ['NORTH', 'SOUTH', 'EAST', 'WEST']
 """ Direction words which may modify place names."""
 
+VALID_HYPHEN_CONTEXTS = [
+    ('DOVER', 'FOXCROFT')
+]
+""" Contexts where the hyphen character may occur in a valid town name, e.g. 
+Dover-Foxcroft."""
+
+VALID_CONJUNCTION_CONTEXTS = [
+    ('KING', 'BARTLETT'),
+    ('TAUNTON', 'RAYNHAM')
+]
+""" Contexts where '&' or 'AND' may occur in a valid town name, e.g.
+`King & Bartlett Twp`.
+
+Multi-range townships (e.g. `T20 R11 & R12 WELS`) do not need entries here;
+they are covered by `mainegeo.patterns.RANGE_CONJUNCTION_CONTEXT`."""
+
+RANGE_CONJUNCTION_CONTEXT: str = (
+    "(?:(?:(?<=R\\d)|(?<=R\\d\\d)|(?<=R\\d )|(?<=R\\d\\d ))"
+    "(?:&|\\bAND\\b)"
+    "(?= ?R?\\d{1,2}(?!\\d)))"
+)
+""" Uncompiled regex matching the '&' or 'AND' between two ranges of a multi-range
+township, e.g. the '&' in `T20 R11 & 12 WELS`."""
+
 CONTAINS_FALSE_SUFFIX: list[str] = ['INDIAN TOWNSHIP', 'INDIAN RESERVATION']
 """ Canonical place names that contain a word that is normally a suffix.
 
@@ -229,26 +283,29 @@ def generate_suffixes() -> dict[str, str]:
     
     return replacements
 
-def generate_valid_punctuation(char: str, template: str) -> str:
-    pattern = re.compile(f'(?P<leading>\\w+ ?){char}(?P<trailing> ?\\w+)')
-    matches = map(pattern.match, TownshipData.get_lookup().town)
-    valid_contexts = [match.expand(template) for match in matches if match]
-    return '|'.join(valid_contexts)
-
 # Templates
-AMPERSANDS_TEMPLATE: str = r"(?:(?<=\g<leading>)&(?=\g<trailing>))"
+CONJUNCTIONS_TEMPLATE: str = r"(?:(?<=\g<leading>)(?:&|AND)(?=\g<trailing>))"
 HYPHENS_TEMPLATE: str = r"\g<leading>-(?=\g<trailing>)"
 
 # Building blocks
 GNIS_NAME = f"(?P<geotype>{'|'.join(GNIS_GEOTYPES)}) of (?P<town>.+)"
-VALID_AMPERSANDS: str = generate_valid_punctuation('&', AMPERSANDS_TEMPLATE)
-VALID_HYPHENS: str = generate_valid_punctuation('-', HYPHENS_TEMPLATE)
 JUNIOR_SUFFIX: str = f"\\b({'|'.join(JUNIOR_SUFFIXES)})"
 SUFFIXES: list[dict] = generate_suffixes()
+
 SUFFIX_REPLACEMENTS: dict[str, str] = {
     suffix['clean_pattern']: suffix['replacement']
     for suffix in SUFFIXES
 }
+
+VALID_CONJUNCTIONS: list[str] = [
+    f"(?:(?<={leading} )(?:&|AND)(?= {trailing}))"
+    for leading, trailing in VALID_CONJUNCTION_CONTEXTS
+] + [RANGE_CONJUNCTION_CONTEXT]
+
+VALID_HYPHENS: list[str] = [
+    rf"{leading}-(?={trailing})"
+    for leading, trailing in VALID_HYPHEN_CONTEXTS
+]
 
 # Patterns
 GNIS_PATTERN: re.Pattern = re.compile(GNIS_NAME, re.I)
@@ -267,14 +324,14 @@ SUFFIX_PATTERN: re.Pattern = re.compile(
 
 Used in `mainegeo.townships.strip_suffix`."""
 
-VALID_AMPERSANDS_PATTERN: re.Pattern = re.compile(VALID_AMPERSANDS, re.I)
-""" Matches ampersands that are part of canonical town names and should
+VALID_CONJUNCTIONS_PATTERN: re.Pattern = re.compile('|'.join(VALID_CONJUNCTIONS), re.I)
+""" Matches conjunctions that are part of canonical town names and should
 not be interpreted as SoS result string formatting.
 
 Used in `mainegeo.townships.strip_town` (a helper for `mainegeo.townships.clean_town`)."""
 
 INVALID_PUNCTUATION_PATTERN: re.Pattern = re.compile(
-    f"{PUNCTUATION}(?<!{VALID_HYPHENS})", re.I
+    f"{PUNCTUATION}(?<!{'|'.join(VALID_HYPHENS)})", re.I
     )
 """ Matches all punctuation except hyphens that are part of canonical town names.
 
@@ -326,7 +383,9 @@ are reported this way occasionally."""
 PLURAL = UNSPECIFIED_FLAG
 SINGULAR = re.sub('S$', '', UNSPECIFIED_FLAG)
 UNSPECIFIED_REGTOWN = f"(?P<regtown>{'|'.join(MULTI_COUNTY_REGISTRATION_TOWNS)})"
-COUNTY_SHORTCODE = f"(?P<cty>{'|'.join(CountyData.get_lookup().sos_county)})"
+COUNTY_NAMES = CountyData.get_lookup().county_name
+COUNTY_CODES = CountyData.get_lookup().sos_county
+COUNTY_SHORTCODE = f"(?P<cty>{'|'.join(COUNTY_CODES)})"
 SOS_FLAG = f"(?P<sos_flag>{UNSPECIFIED_FLAG})"
 
 # Patterns
@@ -337,7 +396,7 @@ PARENTHETICAL_COUNTY_PATTERN: re.Pattern = re.compile(f' ?\\({COUNTY_SHORTCODE}\
 """ Matches parenthetical county codes. """
 
 MULTI_COUNTY_PATTERN: re.Pattern = re.compile(
-    f"(?i){UNSPECIFIED_REGTOWN} {COUNTY_SHORTCODE}\\w* {SOS_FLAG}", re.I
+    f"(?i){UNSPECIFIED_REGTOWN} ({COUNTY_SHORTCODE}\\w* ){SOS_FLAG}", re.I
 )
 """ Matches raw, unformatted unspecified groups that contain a county.
 
