@@ -328,3 +328,106 @@ def test_nan_input_does_not_crash():
 @xfail('has_unspecified_group does not guard on result_string.exists')
 def test_empty_input_has_no_group():
     assert ReportingUnit.from_strings('', 'PEN').has_unspecified_group is False
+
+
+# --------------------------------------------------------------------------------------
+# 5. Unspecified groups: multi-county, mixed and two-town units
+#
+# These run the full pipeline, so they exercise has_unspecified_group as well as
+# _name_unspecified_group (doctests that call _name_unspecified_group directly skip it).
+# --------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('raw,county,formatted', [
+    ('GREENVILLE, PIS AND SOM TWPS', 'PIS',
+     'Greenville, Unspecified Piscataquis County Twps [Greenville], '
+     'Unspecified Somerset County Twps [Greenville]'),
+    ('GREENVILLE -- PIS AND SOM TWPS', 'PIS',
+     'Unspecified Piscataquis County Twps [Greenville], '
+     'Unspecified Somerset County Twps [Greenville]'),
+    ('GREENVILLE PIS AND SOM TWPS', 'PIS',
+     'Unspecified Piscataquis County Twps [Greenville], '
+     'Unspecified Somerset County Twps [Greenville]'),
+    ('GREENVILLE PISCATAQUIS/SOM TWPS', 'PIS',
+     'Unspecified Piscataquis County Twps [Greenville], '
+     'Unspecified Somerset County Twps [Greenville]'),
+    ('PIS TWPS/SOM TWPS (GREENVILLE)', 'PIS',
+     'Unspecified Piscataquis County Twps [Greenville], '
+     'Unspecified Somerset County Twps [Greenville]'),
+    ('MILLINOCKET PEN TWPS/PIS TWPS', 'PEN',
+     'Unspecified Penobscot County Twps [Millinocket], '
+     'Unspecified Piscataquis County Twps [Millinocket]'),
+    ('MILLINOCKET PENOBSCOT TWPS/PISCATAQUIS TWPS', 'PEN',
+     'Unspecified Penobscot County Twps [Millinocket], '
+     'Unspecified Piscataquis County Twps [Millinocket]'),
+])
+def test_multi_county_group_written_once(raw, county, formatted):
+    """The registration town and group flag may be written once for several counties,
+    with codes or full county names."""
+    unit = parse(raw, county)
+    assert unit.formatted_string == formatted
+    assert unit.is_matched
+
+
+@pytest.mark.parametrize('raw,county,formatted', [
+    ('GREENVILLE/Sapling Twp/PIS TWPS', 'PIS',
+     'Greenville, Sapling Twp [Greenville], Unspecified Piscataquis County Twps [Greenville]'),
+    ('GREENVILLE/PIS TWPS/Sapling Twp', 'PIS',
+     'Greenville, Unspecified Piscataquis County Twps [Greenville], Sapling Twp [Greenville]'),
+    ('GREENVILLE/Sapling Twp/Tomhegan Twp/PIS TWPS', 'PIS',
+     'Greenville, Sapling Twp [Greenville], Tomhegan Twp [Greenville], '
+     'Unspecified Piscataquis County Twps [Greenville]'),
+    ('MILLINOCKET/T1 R8 WELS/PEN TWPS', 'PEN',
+     'Millinocket, T1 R8 WELS [Millinocket], Unspecified Penobscot County Twps [Millinocket]'),
+    ('SAPLING TWP/GREENVILLE PIS TWPS', 'PIS',
+     'Sapling Twp [Greenville], Unspecified Piscataquis County Twps [Greenville]'),
+])
+def test_group_mixed_with_specified_towns(raw, county, formatted):
+    """Specified townships can appear before or after a multi-county group."""
+    unit = parse(raw, county)
+    assert unit.formatted_string == formatted
+    assert unit.is_matched
+
+
+@pytest.mark.parametrize('raw,county,formatted', [
+    ('GREENVILLE/Beaver Cove/PIS TWPS', 'PIS',
+     'Greenville, Beaver Cove, Unspecified Piscataquis County Twps [Greenville]'),
+    ('LOUDS ISLAND TWP (BRISTOL)', 'LIN', 'Lincoln County Island [Bristol]'),
+    ('BRISTOL -- LOUDS ISLAND TWP', 'LIN', 'Lincoln County Island [Bristol]'),
+])
+def test_registration_bracket_only_on_unorganized_towns(raw, county, formatted):
+    """Organized towns have their own clerk, so formatted_string must not show them
+    registering elsewhere. Unorganized townships and islands keep the bracket."""
+    assert parse(raw, county).formatted_string == formatted
+
+
+@pytest.mark.parametrize('raw,county,formatted', [
+    ('MEDWAY TWPS/WOODVILLE TWPS', 'PEN',
+     'Unspecified Twps [Medway], Unspecified Twps [Woodville]'),
+    ('MILLINOCKET PEN TWPS/MEDWAY TWPS', 'PEN',
+     'Unspecified Penobscot County Twps [Millinocket], Unspecified Twps [Medway]'),
+])
+def test_groups_from_two_registration_towns(raw, county, formatted):
+    """A group token that names its own registration town keeps it, instead of taking
+    the first town in the unit."""
+    unit = parse(raw, county)
+    assert unit.formatted_string == formatted
+    assert unit.is_matched
+
+
+@pytest.mark.parametrize('raw,county,formatted', [
+    # Registration town is not listed first
+    ('Sapling Twp/GREENVILLE/PIS TWPS', 'PIS',
+     'Sapling Twp [Greenville], Greenville, Unspecified Piscataquis County Twps [Greenville]'),
+    # Lone county code without a multi-county registration town
+    ('BLAINE/PEN/SOM TWPS', 'ARO',
+     'Blaine, Unspecified Penobscot County Twps [Blaine], Unspecified Somerset County Twps [Blaine]'),
+])
+def test_unrecognised_group_forms_are_not_guessed(raw, county, formatted):
+    assert_not_silently_wrong(raw, county, formatted)
+
+
+@xfail('Nothing checks that a specified town belongs to the unit county or a group county, '
+       'so FRANKLIN (Hancock) is matched in a Piscataquis unit beside a Greenville group')
+def test_specified_town_outside_unit_counties_is_not_matched():
+    unit = parse('GREENVILLE, FRANKLIN, SOM TWPS', 'PIS')
+    assert not unit.is_matched, unit.formatted_string

@@ -228,7 +228,7 @@ from itertools import filterfalse
 
 from mainegeo._vendor import replace_all, normalize_whitespace, chain_operations
 from mainegeo.matching import get_town_database, MatchError
-from mainegeo.entities import County, Cousub, ORGANIZED_TOWN_TYPES
+from mainegeo.entities import County, Cousub, TownType, ORGANIZED_TOWN_TYPES
 from mainegeo.townships import (
     clean_code,
     clean_codes,
@@ -857,9 +857,14 @@ class ReportingUnit:
             if
                 len(self.registration_town_names) > 0
                 and name not in self.registration_town_names
-                and (match := getattr(town, 'matched_town', None))
-                and (ttype := getattr(match, 'town_type', None))
-                and ttype not in ORGANIZED_TOWN_TYPES
+                and (
+                    not town.is_matched
+                    or (
+                        (match := getattr(town, 'matched_town', None))
+                        and (ttype := getattr(match, 'town_type', None))
+                        and ttype in {TownType.UNORGANIZED, TownType.ISLAND}
+                    )
+                )
             else name
             for town, name in zip(self.reporting_towns, self.reporting_town_names)
         ]
@@ -1216,38 +1221,55 @@ class ReportingUnit:
             
             >>> ReportingUnit._name_unspecified_group(['EAST MACHIAS', 'TWPS'], [])
             ['EAST MACHIAS', 'UNSPECIFIED EAST MACHIAS TWPS']
+
+            >>> ReportingUnit._name_unspecified_group(['MEDWAY TWPS', 'WOODVILLE TWPS'], [])
+            ['UNSPECIFIED MEDWAY TWPS', 'UNSPECIFIED WOODVILLE TWPS']
+
+            >>> ReportingUnit._name_unspecified_group(['MILLINOCKET PENOBSCOT TWPS', 'PISCATAQUIS TWPS'], [])
+            ['UNSPECIFIED MILLINOCKET TWPS [PEN]', 'UNSPECIFIED MILLINOCKET TWPS [PIS]']
         """
         all_names = [*registration_town_names, *reporting_town_names]
-        all_tokens = set([token for name in all_names for token in name.split()]) 
-               
+
         def _make_regtown():
-            disallowed = [*COUNTY_CODES, UNSPECIFIED_FLAG]
             first_town = all_names[0]
+            multi_county = (
+                MULTI_COUNTY_PATTERN.fullmatch(first_town)
+                or PARTIAL_GROUP_PATTERN_REGTOWN.fullmatch(first_town)
+            )
+            if multi_county:
+                return multi_county.group('regtown')
+            disallowed = [*COUNTY_CODES, UNSPECIFIED_FLAG]
             regtown_tokens = [t for t in first_town.split() if t not in disallowed]
             return ' '.join(regtown_tokens)
-        
+
         proposed_regtown = _make_regtown()
-                
+
+        def _needs_host(town):
+            return (
+                town == UNSPECIFIED_FLAG
+                or town in COUNTY_CODES
+                or bool(PARTIAL_GROUP_PATTERN_COUNTY.match(town))
+            )
+
         def _make_name(town):
             name_tokens = [
                 STANDARD_FLAG,
-                proposed_regtown if proposed_regtown not in town else None,
+                proposed_regtown if _needs_host(town) and proposed_regtown not in town else None,
                 town,
                 UNSPECIFIED_FLAG if UNSPECIFIED_FLAG not in town else None
             ]
             unformatted = ' '.join([token for token in name_tokens if token])
             group_name = ReportingUnit._format_unspecified_group(unformatted)
             return group_name
-        
+
         is_group_token = [
             True if UNSPECIFIED_FLAG in town
             else False if town == proposed_regtown
-            else False if all_tokens.isdisjoint(MULTI_COUNTY_REGISTRATION_TOWNS)
+            else False if proposed_regtown not in MULTI_COUNTY_REGISTRATION_TOWNS
             else True if town in COUNTY_CODES
-            else True if PARTIAL_GROUP_PATTERN_COUNTY.match(town)
             else True if PARTIAL_GROUP_PATTERN_REGTOWN.match(town)
             else False
-            for town in reporting_town_names            
+            for town in reporting_town_names
         ]
         
         formatted_tokens = [
