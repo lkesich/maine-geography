@@ -386,7 +386,7 @@ UNSPECIFIED_REGTOWN = f"(?P<regtown>{'|'.join(MULTI_COUNTY_REGISTRATION_TOWNS)})
 
 COUNTY_NAMES = CountyData.get_lookup().county_name
 COUNTY_CODES = CountyData.get_lookup().sos_county
-COUNTY_TOKENS = list(map(str.upper([*COUNTY_NAMES, *COUNTY_CODES])))
+COUNTY_TOKENS = list(map(str.upper, [*COUNTY_NAMES, *COUNTY_CODES]))
 COUNTY_SHORTCODE = f"(?P<cty>{'|'.join(COUNTY_CODES)})"
 COUNTY_GROUPS = [f"{county[0:3]}(?=(?:{county[3:]})?\\b)" for county in COUNTY_NAMES]
 COUNTY = f"(?P<cty>{'|'.join(COUNTY_GROUPS)})\\w*"
@@ -432,7 +432,7 @@ Capture groups:
     * regtown
     * cty
 
-Used in `mainegeo.elections.ReportingUnit._distribute_group_flag`."""
+Used in `mainegeo.elections.ReportingUnit._name_unspecified_group`."""
 
 MULTI_COUNTY_FORMAT: str = r"\g<regtown> \g<sos_flag> [\g<cty>]"
 """ Standardized format to apply to all multi-county unspecified groups."""
