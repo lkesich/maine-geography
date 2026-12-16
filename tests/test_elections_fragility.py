@@ -59,12 +59,6 @@ def _words(s: str) -> set:
 # --------------------------------------------------------------------------------------
 
 KNOWN_UNMATCHED = {
-    ('Millinocket/PEN and PIS Twps', 'PEN'):
-        'Multi-county "X and Y Twps": first county token becomes NamedTownship("PEN")',
-    ('Greenville/PIS and SOM Twps', 'PIS'):
-        'Multi-county "X and Y Twps": first county token becomes NamedTownship("PIS")',
-    ('Stacyville/ARO and PEN Twps', 'PEN'):
-        'Multi-county "X and Y Twps": first county token becomes NamedTownship("ARO")',
     # NOT xfail: 'TAUNTON & RAYNHAM ACADEMY GRANT' and 'Taunton and Raynham Academy Grant'
     # matched at HEAD; the new " AND " delimiter splits them (working-tree regression).
 }

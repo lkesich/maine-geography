@@ -383,9 +383,16 @@ are reported this way occasionally."""
 PLURAL = UNSPECIFIED_FLAG
 SINGULAR = re.sub('S$', '', UNSPECIFIED_FLAG)
 UNSPECIFIED_REGTOWN = f"(?P<regtown>{'|'.join(MULTI_COUNTY_REGISTRATION_TOWNS)})"
+
 COUNTY_NAMES = CountyData.get_lookup().county_name
 COUNTY_CODES = CountyData.get_lookup().sos_county
+COUNTY_TOKENS = list(map(str.upper([*COUNTY_NAMES, *COUNTY_CODES])))
 COUNTY_SHORTCODE = f"(?P<cty>{'|'.join(COUNTY_CODES)})"
+COUNTY_GROUPS = [f"{county[0:3]}(?=(?:{county[3:]})?\\b)" for county in COUNTY_NAMES]
+COUNTY = f"(?P<cty>{'|'.join(COUNTY_GROUPS)})\\w*"
+""" Matches a three-letter county code, either by itself (PEN) or as part of a valid 
+county string (matches PEN in PENOBSCOT, but not PEN in PENDLETON)"""
+
 SOS_FLAG = f"(?P<sos_flag>{UNSPECIFIED_FLAG})"
 
 # Patterns
@@ -396,7 +403,7 @@ PARENTHETICAL_COUNTY_PATTERN: re.Pattern = re.compile(f' ?\\({COUNTY_SHORTCODE}\
 """ Matches parenthetical county codes. """
 
 MULTI_COUNTY_PATTERN: re.Pattern = re.compile(
-    f"(?i){UNSPECIFIED_REGTOWN} ({COUNTY_SHORTCODE}\\w* ){SOS_FLAG}", re.I
+    f"{UNSPECIFIED_REGTOWN} {COUNTY} {SOS_FLAG}", re.I
 )
 """ Matches raw, unformatted unspecified groups that contain a county.
 
@@ -405,6 +412,27 @@ Capture groups:
     * cty
     * sos_flag
 """
+
+PARTIAL_GROUP_PATTERN_COUNTY: re.Pattern = re.compile(
+    f"^{COUNTY} {SOS_FLAG}$", re.I
+)
+""" Matches a single reporting token that is a partial group with county, e.g. 'SOM TWPS'.
+
+Capture groups:
+    * cty
+    * sos_flag
+"""
+
+PARTIAL_GROUP_PATTERN_REGTOWN: re.Pattern = re.compile(
+    f"^{UNSPECIFIED_REGTOWN} {COUNTY}$", re.I
+)
+""" Matches a single reporting token that is a partial group with regtown, e.g. 'GREENVILLE PIS'.
+
+Capture groups:
+    * regtown
+    * cty
+
+Used in `mainegeo.elections.ReportingUnit._distribute_group_flag`."""
 
 MULTI_COUNTY_FORMAT: str = r"\g<regtown> \g<sos_flag> [\g<cty>]"
 """ Standardized format to apply to all multi-county unspecified groups."""

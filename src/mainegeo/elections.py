@@ -252,6 +252,9 @@ from mainegeo.patterns import (
     MULTI_COUNTY_PATTERN,
     MULTI_COUNTY_FORMAT,
     MULTI_COUNTY_REGISTRATION_TOWNS,
+    COUNTY_CODES,
+    PARTIAL_GROUP_PATTERN_COUNTY,
+    PARTIAL_GROUP_PATTERN_REGTOWN,
     PLURAL,
     SINGULAR,
     PLURAL_PATTERN,
@@ -766,7 +769,15 @@ class ReportingUnit:
             ['Millinocket']
             >>> len(result.unspecified_groups)
             2
-            
+
+            >>> result = ReportingUnit.from_strings('GREENVILLE/PIS AND SOM TWPS', 'PIS')
+            >>> result.reporting_town_names # doctest: +NORMALIZE_WHITESPACE
+            ['Greenville',
+            'Unspecified Piscataquis County Twps [Greenville]',
+            'Unspecified Somerset County Twps [Greenville]']
+            >>> len(result.unspecified_groups)
+            2
+
             >>> result = ReportingUnit.from_strings('MEDWAY TOWNSHIPS', 'PEN')
             >>> result.formatted_string
             'Unspecified Twps [Medway]'
@@ -846,7 +857,9 @@ class ReportingUnit:
             if
                 len(self.registration_town_names) > 0
                 and name not in self.registration_town_names
-                and type(town) != UnspecifiedGroup
+                and (match := getattr(town, 'matched_town', None))
+                and (ttype := getattr(match, 'town_type', None))
+                and ttype not in ORGANIZED_TOWN_TYPES
             else name
             for town, name in zip(self.reporting_towns, self.reporting_town_names)
         ]
@@ -1030,29 +1043,28 @@ class ReportingUnit:
         Return True if the result object includes an unspecified group, else False.
 
         Examples:
-            >>> unit = ReportingUnit.from_strings('MEDWAY/TOWNSHIPS', 'PEN')
-            >>> unit.has_unspecified_group
+            >>> unit = ReportingUnit.from_strings
+            >>> unit('MEDWAY/TOWNSHIPS', 'PEN').has_unspecified_group
             True
             
-            >>> unit = ReportingUnit.from_strings('ADAMSTOWN/LOWER CUPSUPTIC TWPS (RANGELEY)', 'OXF')
-            >>> unit.has_unspecified_group
+            >>> unit('ADAMSTOWN/LOWER CUPSUPTIC TWPS (RANGELEY)', 'OXF').has_unspecified_group
             False
             
-            >>> unit = ReportingUnit.from_strings('MILLINOCKET PISCATAQUIS TWPS', 'PIS')
-            >>> unit.has_unspecified_group
+            >>> unit('MILLINOCKET PISCATAQUIS TWPS', 'PIS').has_unspecified_group
             True
             
-            >>> unit = ReportingUnit.from_strings('MILLINOCKET/PEN TWPS', 'PEN')
-            >>> unit.has_unspecified_group
+            >>> unit('MILLINOCKET/PEN TWPS', 'PEN').has_unspecified_group
             True
             
-            >>> unit = ReportingUnit.from_strings('LEXINGTON & SPRING LAKE TWPS', 'SOM')
-            >>> unit.has_unspecified_group
+            >>> unit('LEXINGTON & SPRING LAKE TWPS', 'SOM').has_unspecified_group
             False
+            
+            >>> unit('GREENVILLE/SAPLING TWP/PIS TWPS', 'PIS').has_unspecified_group
+            True
         """
         reporting = self.result_string.reporting_town_names
         registration = self.result_string.registration_town_names
-        group_name = ' '.join(filter(None, [*registration, *reporting]))
+        group_name = ' '.join([t for t in [*registration, *reporting] if t])
 
         if len(registration) > 1:
             return False
@@ -1063,6 +1075,13 @@ class ReportingUnit:
         elif len(reporting) in (1, 2) and SINGULAR in reporting:
             return True
         elif MULTI_COUNTY_PATTERN.match(group_name):
+            return True
+        elif any(MULTI_COUNTY_PATTERN.fullmatch(town) for town in reporting):
+            return True
+        elif (
+            any(group_name.startswith(r) for r in MULTI_COUNTY_REGISTRATION_TOWNS)
+            and any(PARTIAL_GROUP_PATTERN_COUNTY.match(town) for town in reporting)
+            ):
             return True
         else:
             return False
@@ -1140,7 +1159,7 @@ class ReportingUnit:
         reliably indicates whether it is an unspecified group.
         """  
         if has_unspecified_group:
-            if town.upper().startswith(SINGULAR):
+            if town.startswith(SINGULAR):
                 return SINGULAR_PATTERN.sub(PLURAL, town)
             else:
                 # Pluralization errors here are idiosyncratic and rare
@@ -1162,20 +1181,79 @@ class ReportingUnit:
             registration_town_names: List[str]) -> List[str]:
         """
         Label unspecified groups with their reporting town and a standard 'unspecified' flag.
-        """
-        is_specified_reporting = lambda token: UNSPECIFIED_FLAG not in token
-        reporting_hosts = filter(is_specified_reporting, reporting_town_names)
-        hosts = registration_town_names + list(reporting_hosts)
         
-        formatted_tokens = []
-        for town in reporting_town_names:
-            if UNSPECIFIED_FLAG in town:
-                distinct_hosts = [h for h in hosts if h not in town]
-                unformatted = ' '.join(filter(None, [STANDARD_FLAG, *distinct_hosts, town]))
-                group_name = ReportingUnit._format_unspecified_group(unformatted)
-                formatted_tokens.append(group_name)
-            else:
-                formatted_tokens.append(town)
+        This method is only applied to units confirmed to contain an unspecified group with 
+        `ReportingUnit.has_unspecified_group`.
+        
+        Args:
+            reporting_town_names: List of reporting town names from `ResultString`
+            registration_town_names: List of registration town names from `ResultString`
+
+        Examples:
+            >>> ReportingUnit._name_unspecified_group(['GREENVILLE', 'PIS', 'SOM TWPS'], [])
+            ['GREENVILLE', 'UNSPECIFIED GREENVILLE TWPS [PIS]', 'UNSPECIFIED GREENVILLE TWPS [SOM]']
+
+            >>> ReportingUnit._name_unspecified_group(['PIS', 'SOM TWPS'], ['GREENVILLE'])
+            ['UNSPECIFIED GREENVILLE TWPS [PIS]', 'UNSPECIFIED GREENVILLE TWPS [SOM]']
+
+            >>> ReportingUnit._name_unspecified_group(['GREENVILLE PIS', 'SOM TWPS'], [])
+            ['UNSPECIFIED GREENVILLE TWPS [PIS]', 'UNSPECIFIED GREENVILLE TWPS [SOM]']
+            
+            >>> ReportingUnit._name_unspecified_group(['MILLINOCKET PIS TWPS', 'MILLINOCKET PEN TWPS'], [])
+            ['UNSPECIFIED MILLINOCKET TWPS [PIS]', 'UNSPECIFIED MILLINOCKET TWPS [PEN]']
+
+            >>> ReportingUnit._name_unspecified_group(['FRANKLIN', 'TWPS'], [])
+            ['FRANKLIN', 'UNSPECIFIED FRANKLIN TWPS']
+            
+            >>> ReportingUnit._name_unspecified_group(['FRANKLIN TWPS'], [])
+            ['UNSPECIFIED FRANKLIN TWPS']
+
+            >>> ReportingUnit._name_unspecified_group(['GREENVILLE', 'PISCATAQUIS TWPS', 'SAPLING TWP'], [])
+            ['GREENVILLE', 'UNSPECIFIED GREENVILLE TWPS [PIS]', 'SAPLING TWP']
+            
+            >>> ReportingUnit._name_unspecified_group(['GREENVILLE', 'SAPLING TWP', 'TOMHEGAN TWP', 'PIS TWPS'], [])
+            ['GREENVILLE', 'SAPLING TWP', 'TOMHEGAN TWP', 'UNSPECIFIED GREENVILLE TWPS [PIS]']
+            
+            >>> ReportingUnit._name_unspecified_group(['EAST MACHIAS', 'TWPS'], [])
+            ['EAST MACHIAS', 'UNSPECIFIED EAST MACHIAS TWPS']
+        """
+        all_names = [*registration_town_names, *reporting_town_names]
+        all_tokens = set([token for name in all_names for token in name.split()]) 
+               
+        def _make_regtown():
+            disallowed = [*COUNTY_CODES, UNSPECIFIED_FLAG]
+            first_town = all_names[0]
+            regtown_tokens = [t for t in first_town.split() if t not in disallowed]
+            return ' '.join(regtown_tokens)
+        
+        proposed_regtown = _make_regtown()
+                
+        def _make_name(town):
+            name_tokens = [
+                STANDARD_FLAG,
+                proposed_regtown if proposed_regtown not in town else None,
+                town,
+                UNSPECIFIED_FLAG if UNSPECIFIED_FLAG not in town else None
+            ]
+            unformatted = ' '.join([token for token in name_tokens if token])
+            group_name = ReportingUnit._format_unspecified_group(unformatted)
+            return group_name
+        
+        is_group_token = [
+            True if UNSPECIFIED_FLAG in town
+            else False if town == proposed_regtown
+            else False if all_tokens.isdisjoint(MULTI_COUNTY_REGISTRATION_TOWNS)
+            else True if town in COUNTY_CODES
+            else True if PARTIAL_GROUP_PATTERN_COUNTY.match(town)
+            else True if PARTIAL_GROUP_PATTERN_REGTOWN.match(town)
+            else False
+            for town in reporting_town_names            
+        ]
+        
+        formatted_tokens = [
+            _make_name(token) if needs_action else token
+            for token, needs_action in zip(reporting_town_names, is_group_token)
+        ]
         
         return formatted_tokens
     
